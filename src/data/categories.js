@@ -1,0 +1,25 @@
+export const CATEGORIES = [
+  { id: 'messi', name: 'ميسي', icon: '🐐' },
+  { id: 'cr7', name: 'رونالدو', icon: '🐐' },
+  { id: 'ucl', name: 'دوري أبطال أوروبا', icon: '🏆' },
+  { id: 'wc', name: 'كأس العالم', icon: '🌍' },
+  { id: 'epl', name: 'الدوري الإنجليزي (1993-الآن)', icon: '🦁' },
+  { id: 'flags', name: 'الأعلام', icon: '🚩' },
+  { id: 'maps', name: 'الخرائط والجغرافيا', icon: '🗺️' },
+  { id: 'general', name: 'ثقافة عامة', icon: '💡' },
+  { id: 'bahrain', name: 'البحرين', icon: '🏙️' },
+  { id: 'cars', name: 'سيارات مشهورة', icon: '🏎️' },
+  { id: 'laliga', name: 'الدوري الإسباني', icon: '⚽' },
+  { id: 'barca', name: 'برشلونة', icon: '🔵' },
+  { id: 'madrid', name: 'ريال مدريد', icon: '⚪' },
+  { id: 'history', name: 'التاريخ الحديث (1700-الآن)', icon: '📜' },
+  { id: 'science', name: 'علوم', icon: '🔬' },
+  { id: 'maths', name: 'رياضيات', icon: '➗' },
+  { id: 'spacetoon', name: 'سبيستون', icon: '📺' },
+  { id: 'arts', name: 'فنون', icon: '🎨' },
+];
+export const LEVELS = [
+  { points: 200, seconds: 20 },
+  { points: 400, seconds: 50 },
+  { points: 600, seconds: 80 },
+];
