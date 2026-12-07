@@ -17,6 +17,12 @@ export const CATEGORIES = [
   { id: 'maths', name: 'رياضيات', icon: '➗' },
   { id: 'spacetoon', name: 'سبيستون', icon: '📺' },
   { id: 'arts', name: 'فنون', icon: '🎨' },
+  { id: 'euro', name: 'كأس أمم أوروبا', icon: '🇪🇺' },
+  { id: 'islamic_history', name: 'التاريخ الإسلامي', icon: '⚔️' },
+  { id: 'proverbs', name: 'الأمثال الشعبية', icon: '🗣️' },
+  { id: 'food', name: 'الأكل والمطابخ', icon: '🍽️' },
+  { id: 'space', name: 'الفضاء', icon: '🚀' },
+  { id: 'arabic', name: 'اللغة العربية', icon: '✍️' },
 ];
 export const LEVELS = [
   { points: 200, seconds: 20 },
