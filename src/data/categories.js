@@ -24,6 +24,9 @@ export const CATEGORIES = [
   { id: 'space', name: 'الفضاء', icon: '🚀' },
   { id: 'arabic', name: 'اللغة العربية', icon: '✍️' },
   { id: 'prophets', name: 'قصص الأنبياء', icon: '🌟' },
+  { id: 'poetry', name: 'الشعر والأدب العربي', icon: '📖' },
+  { id: 'landmarks', name: 'المعالم الشهيرة', icon: '🗼' },
+  { id: 'gcc', name: 'دول الخليج', icon: '🐪' },
 ];
 export const LEVELS = [
   { points: 200, seconds: 20 },
