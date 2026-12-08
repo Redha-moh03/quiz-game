@@ -47,6 +47,11 @@ export const CATEGORIES = [
   { id: 'imam_hasan', name: 'الإمام الحسن', icon: '💚' },
   { id: 'imam_husayn', name: 'الإمام الحسين', icon: '🕌' },
   { id: 'taff', name: 'واقعة الطف', icon: '🏴' },
+  { id: 'youtube', name: 'يوتيوب', icon: '▶️' },
+  { id: 'imam_sajjad', name: 'الإمام علي السجاد', icon: '📿' },
+  /*   { id: 'imam_ridha', name: 'الإمام علي الرضا', icon: '🕌' },
+    { id: 'imam_mahdi', name: 'الإمام المهدي', icon: '🌅' }, */
+  { id: 'javascript', name: 'برمجة ', icon: '💻' },
 ];
 export const LEVELS = [
   { points: 200, seconds: 20 },
