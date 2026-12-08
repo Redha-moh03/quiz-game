@@ -58,6 +58,7 @@ export const CATEGORIES = [
   { id: 'formula1', name: 'فورمولا 1', icon: '🏎️' },
   { id: 'apple', name: 'أبل', icon: '🍎' },
   { id: 'liverpool', name: 'نادي ليفربول', icon: '🔴' },
+  { id: 'records', name: 'أرقام قياسية', icon: '🏆' },
 ];
 export const LEVELS = [
   { points: 200, seconds: 20 },
