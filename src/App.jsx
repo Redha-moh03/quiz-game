@@ -50,6 +50,7 @@ export default function App() {
 
   useEffect(() => {
     if (!cur || cur.showAns || cur.left <= 0) return;
+    if (cur.cat === "yesno" && !cur.started) return;
     const t = setTimeout(
       () => setCur((c) => ({ ...c, left: c.left - 1 })),
       1000,
@@ -186,7 +187,23 @@ export default function App() {
             <div className={"timer" + (cur.left <= 5 ? " low" : "")}>
               {cur.left}
             </div>
-            <h2>{cur.q}</h2>
+            {cur.cat === "yesno" && !cur.showAns ? (
+              <>
+                <h2>{cur.showWord ? cur.q : "🙈 الكلمة مخفية"}</h2>
+                <div className="row">
+                  <button
+                    className="btn alt"
+                    onClick={() =>
+                      setCur({ ...cur, showWord: !cur.showWord, started: true })
+                    }
+                  >
+                    {cur.showWord ? "إخفاء الكلمة" : "👁️ أظهر الكلمة"}
+                  </button>
+                </div>
+              </>
+            ) : (
+              <h2>{cur.q}</h2>
+            )}
             {cur.img && (
               <img
                 className="flag"

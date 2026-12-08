@@ -43,6 +43,10 @@ export const CATEGORIES = [
   { id: 'careerguess', name: 'خمّن اللاعب من مسيرته', icon: '🕵️' },
   { id: 'countdown', name: 'عدّد قبل ما يخلص الوقت', icon: '⏱️' },
   { id: 'politics', name: 'سياسة (1940-الآن)', icon: '🏛️' },
+  { id: 'imam_ali', name: 'الإمام علي', icon: '🗡️' },
+  { id: 'imam_hasan', name: 'الإمام الحسن', icon: '💚' },
+  { id: 'imam_husayn', name: 'الإمام الحسين', icon: '🕌' },
+  { id: 'taff', name: 'واقعة الطف', icon: '🏴' },
 ];
 export const LEVELS = [
   { points: 200, seconds: 20 },
