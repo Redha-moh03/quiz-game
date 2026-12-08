@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { CATEGORIES, LEVELS } from "./data/categories.js";
 import { QUESTIONS } from "./data/questions.js";
+import CategoryPicker from "./CategoryPicker.jsx";
 
 const pick = (cat, pts, used) => {
   const pool = QUESTIONS[cat]?.[pts] || [];
@@ -90,18 +91,7 @@ export default function App() {
           ))}
         </div>
         <p className="hint">اختر 6 فئات ({chosen.length}/6)</p>
-        <div className="cats">
-          {CATEGORIES.map((c) => (
-            <button
-              key={c.id}
-              className={"cat" + (chosen.includes(c.id) ? " on" : "")}
-              onClick={() => toggle(c.id)}
-            >
-              <span>{c.icon}</span>
-              {c.name}
-            </button>
-          ))}
-        </div>
+        <CategoryPicker chosen={chosen} toggle={toggle} />
         <div className="row">
           <button className="btn alt" onClick={randomSix}>
             اختيار عشوائي
