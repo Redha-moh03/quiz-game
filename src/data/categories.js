@@ -35,6 +35,10 @@ export const CATEGORIES = [
   { id: 'nature', name: 'عجائب الطبيعة', icon: '🌋' },
   { id: 'bahraini', name: 'اللهجة البحرينية', icon: '💬' },
   { id: 'scramble', name: 'رتّب الحروف', icon: '🔀' },
+  { id: 'stadiums', name: 'ملاعب العالم', icon: '🏟️' },
+  { id: 'anime', name: 'الأنمي', icon: '🍥' },
+  { id: 'quran', name: 'القرآن الكريم', icon: '📗' },
+  { id: 'common', name: 'الشيء المشترك', icon: '🔗' },
 ];
 export const LEVELS = [
   { points: 200, seconds: 20 },
