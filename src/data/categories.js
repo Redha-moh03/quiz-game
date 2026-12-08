@@ -27,6 +27,10 @@ export const CATEGORIES = [
   { id: 'poetry', name: 'الشعر والأدب العربي', icon: '📖' },
   { id: 'landmarks', name: 'المعالم الشهيرة', icon: '🗼' },
   { id: 'gcc', name: 'دول الخليج', icon: '🐪' },
+  { id: 'riddles', name: 'ألغاز', icon: '🧩' },
+  { id: 'emoji', name: 'فك شفرة الإيموجي', icon: '🔤' },
+  { id: 'seerah', name: 'السيرة النبوية', icon: '🌙' },
+  { id: 'videogames', name: 'ألعاب الفيديو', icon: '🎮' },
 ];
 export const LEVELS = [
   { points: 200, seconds: 20 },
