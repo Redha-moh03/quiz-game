@@ -3,7 +3,7 @@ export const CATEGORIES = [
   { id: 'cr7', name: 'رونالدو', icon: '🐐' },
   { id: 'ucl', name: 'دوري أبطال أوروبا', icon: '🏆' },
   { id: 'wc', name: 'كأس العالم', icon: '🌍' },
-  { id: 'epl', name: 'الدوري الإنجليزي (1993-الآن)', icon: '🦁' },
+  { id: 'epl', name: 'الدوري الإنجليزي (1992-الآن)', icon: '🦁' },
   { id: 'flags', name: 'الأعلام', icon: '🚩' },
   { id: 'maps', name: 'الخرائط والجغرافيا', icon: '🗺️' },
   { id: 'general', name: 'ثقافة عامة', icon: '💡' },
@@ -23,6 +23,7 @@ export const CATEGORIES = [
   { id: 'food', name: 'الأكل والمطابخ', icon: '🍽️' },
   { id: 'space', name: 'الفضاء', icon: '🚀' },
   { id: 'arabic', name: 'اللغة العربية', icon: '✍️' },
+  { id: 'prophets', name: 'قصص الأنبياء', icon: '🌟' },
 ];
 export const LEVELS = [
   { points: 200, seconds: 20 },
