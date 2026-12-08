@@ -31,6 +31,10 @@ export const CATEGORIES = [
   { id: 'emoji', name: 'فك شفرة الإيموجي', icon: '🔤' },
   { id: 'seerah', name: 'السيرة النبوية', icon: '🌙' },
   { id: 'videogames', name: 'ألعاب الفيديو', icon: '🎮' },
+  { id: 'transfers', name: 'انتقالات اللاعبين', icon: '🔁' },
+  { id: 'nature', name: 'عجائب الطبيعة', icon: '🌋' },
+  { id: 'bahraini', name: 'اللهجة البحرينية', icon: '💬' },
+  { id: 'scramble', name: 'رتّب الحروف', icon: '🔀' },
 ];
 export const LEVELS = [
   { points: 200, seconds: 20 },
