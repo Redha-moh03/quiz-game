@@ -39,6 +39,10 @@ export const CATEGORIES = [
   { id: 'anime', name: 'الأنمي', icon: '🍥' },
   { id: 'quran', name: 'القرآن الكريم', icon: '📗' },
   { id: 'common', name: 'الشيء المشترك', icon: '🔗' },
+  { id: 'yesno', name: 'أي / لا', icon: '🙋' },
+  { id: 'careerguess', name: 'خمّن اللاعب من مسيرته', icon: '🕵️' },
+  { id: 'countdown', name: 'عدّد قبل ما يخلص الوقت', icon: '⏱️' },
+  { id: 'politics', name: 'سياسة (1940-الآن)', icon: '🏛️' },
 ];
 export const LEVELS = [
   { points: 200, seconds: 20 },
