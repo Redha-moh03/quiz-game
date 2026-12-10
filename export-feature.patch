@@ -1,0 +1,239 @@
+diff --git a/server/index.js b/server/index.js
+index 03ff612..943dcd7 100644
+--- a/server/index.js
++++ b/server/index.js
+@@ -15,6 +15,7 @@ import groupsRouter from "./routes/groups.js";
+ import questionsRouter from "./routes/questions.js";
+ import flagsRouter from "./routes/flags.js";
+ import revealRouter from "./routes/reveal.js";
++import exportRouter from "./routes/export.js";
+ import { requireAdmin } from "./middleware/admin.js";
+ 
+ const { MONGODB_URI, PORT = 5000, CLIENT_ORIGIN = "", ADMIN_KEY, PUBLIC_URL = "", TRUST_PROXY } = process.env;
+@@ -43,6 +44,7 @@ app.use("/api/categories", categoriesRouter);
+ app.use("/api/groups", groupsRouter);
+ app.use("/api/questions", questionsRouter);
+ app.use("/api/reveal", revealRouter);
++app.use("/api/export", exportRouter);
+ app.use("/api", (_req, res) => res.status(404).json({ error: "المسار غير موجود" }));
+ 
+ // Optional: if you ran `npm run build` in the repo root, serve the built game too
+diff --git a/server/routes/export.js b/server/routes/export.js
+new file mode 100644
+index 0000000..608461a
+--- /dev/null
++++ b/server/routes/export.js
+@@ -0,0 +1,117 @@
++import { Router } from "express";
++import Category from "../models/Category.js";
++import Group from "../models/Group.js";
++import Question, { LEVELS } from "../models/Question.js";
++import { requireAdmin } from "../middleware/admin.js";
++
++// GET /api/export?format=js|txt|json   (admin)
++//   js   -> same layout as the old src/data/questions.js  (export const QUESTIONS = { ... })
++//   txt  -> human readable list, grouped by category and level
++//   json -> full backup with category/group info
++const router = Router();
++const js = (s) => JSON.stringify(s);
++const ident = (k) => (/^[A-Za-z_$][\w$]*$/.test(k) ? k : js(k)); // quote keys that aren't valid identifiers
++const oneLine = (s) => String(s ?? "").replace(/[\r\n\u2028\u2029]+/g, " ");
++
++async function load() {
++  const [cats, groups, questions] = await Promise.all([
++    Category.find().sort({ order: 1, _id: 1 }).lean(),
++    Group.find().sort({ order: 1, _id: 1 }).lean(),
++    Question.find().sort({ _id: 1 }).lean(), // insertion order = the order they were seeded/added
++  ]);
++  const by = new Map(cats.map((c) => [c.key, { 200: [], 400: [], 600: [] }]));
++  let total = 0;
++  for (const q of questions) {
++    const lvl = by.get(q.categoryKey)?.[q.points];
++    if (lvl) {
++      lvl.push(q);
++      total++;
++    }
++  }
++  return { cats, groups, by, total, groupName: new Map(groups.map((g) => [g.key, `${g.icon} ${g.name}`])) };
++}
++
++const row = (q) => `[${[q.q, q.a, q.img].filter((x) => x).map(js).join(", ")}]`;
++
++function toJs({ cats, by, total }) {
++  const out = [
++    "// الصيغة: [ 'السؤال', 'الإجابة' ] أو [ 'السؤال', 'الإجابة', 'رمز العلم' ]",
++    `// تم التصدير من قاعدة البيانات في ${new Date().toISOString()} — ${total} سؤال`,
++    "export const QUESTIONS = {",
++  ];
++  for (const c of cats) {
++    out.push("", `  // ${oneLine(c.icon)} ${oneLine(c.name)}`, `  ${ident(c.key)}: {`);
++    for (const p of LEVELS) {
++      out.push(`    ${p}: [`);
++      for (const q of by.get(c.key)[p]) out.push(`      ${row(q)},`);
++      out.push("    ],");
++    }
++    out.push("  },");
++  }
++  out.push("};", "");
++  return out.join("\n");
++}
++
++function toTxt({ cats, by, total, groupName }) {
++  const line = "═".repeat(48);
++  const out = [`تحدي الفرق — تصدير الأسئلة`, `${new Date().toISOString().slice(0, 10)} — ${cats.length} فئة، ${total} سؤال`, ""];
++  for (const c of cats) {
++    out.push(line, `${oneLine(c.icon)} ${oneLine(c.name)}   (${c.key})`);
++    out.push(`المجموعة: ${groupName.get(c.groupKey) || "أخرى"}${c.mode === "secret" ? " — نمط سرّي (QR)" : ""}`, line);
++    for (const p of LEVELS) {
++      const list = by.get(c.key)[p];
++      out.push("", `── ${p} نقطة (${list.length}) ──`);
++      list.forEach((q, i) => {
++        out.push(`${String(i + 1).padStart(3)}. ${oneLine(q.q)}`);
++        out.push(`     ← ${oneLine(q.a)}${q.img ? `   [علم: ${q.img}]` : ""}`);
++      });
++    }
++    out.push("");
++  }
++  return out.join("\n");
++}
++
++function toJson({ cats, groups, by }) {
++  return JSON.stringify(
++    {
++      exportedAt: new Date().toISOString(),
++      groups: groups.map((g) => ({ key: g.key, name: g.name, icon: g.icon })),
++      categories: cats.map((c) => ({
++        key: c.key,
++        name: c.name,
++        icon: c.icon,
++        groupKey: c.groupKey ?? null,
++        mode: c.mode || "normal",
++        questions: Object.fromEntries(
++          LEVELS.map((p) => [p, by.get(c.key)[p].map((q) => ({ q: q.q, a: q.a, ...(q.img && { img: q.img }) }))]),
++        ),
++      })),
++    },
++    null,
++    2,
++  );
++}
++
++const FORMATS = {
++  js: { make: toJs, type: "text/plain; charset=utf-8", ext: "js" },
++  txt: { make: toTxt, type: "text/plain; charset=utf-8", ext: "txt" },
++  json: { make: toJson, type: "application/json; charset=utf-8", ext: "json" },
++};
++
++router.get("/", requireAdmin, async (req, res, next) => {
++  try {
++    const f = FORMATS[String(req.query.format || "js")];
++    if (!f) return res.status(400).json({ error: "الصيغة يجب أن تكون js أو txt أو json" });
++    const body = f.make(await load());
++    res.set({
++      "Content-Type": f.type,
++      "Content-Disposition": `attachment; filename="questions-${new Date().toISOString().slice(0, 10)}.${f.ext}"`,
++      "Cache-Control": "no-store",
++    });
++    res.send(body);
++  } catch (e) {
++    next(e);
++  }
++});
++
++export default router;
+diff --git a/src/Admin.jsx b/src/Admin.jsx
+index f029c2c..74f9899 100644
+--- a/src/Admin.jsx
++++ b/src/Admin.jsx
+@@ -4,6 +4,11 @@ import { LEVELS } from "./constants.js";
+ 
+ const POINTS = LEVELS.map((l) => l.points);
+ const MODE_LABEL = { normal: "عادي", secret: "سرّي (QR)" };
++const EXPORTS = [
++  ["js", "questions.js (نفس صيغة الملف القديم)"],
++  ["txt", "ملف نصي مقروء (.txt)"],
++  ["json", "JSON (نسخة كاملة)"],
++];
+ 
+ export default function Admin() {
+   const [auth, setAuth] = useState("checking"); // checking | need-key | ok | error
+@@ -98,6 +103,23 @@ export default function Admin() {
+       </div>
+     );
+ 
++  const download = async (format) => {
++    try {
++      const blob = await api.exportFile(format);
++      const url = URL.createObjectURL(blob);
++      const a = document.createElement("a");
++      a.href = url;
++      a.download = `questions-${new Date().toISOString().slice(0, 10)}.${format}`;
++      document.body.appendChild(a);
++      a.click();
++      a.remove();
++      setTimeout(() => URL.revokeObjectURL(url), 1000);
++      say("تم تنزيل الملف ✓");
++    } catch (e) {
++      say(e.message, true);
++    }
++  };
++
+   const tabs = [
+     ["questions", "الأسئلة"],
+     ["categories", "الفئات"],
+@@ -127,6 +149,15 @@ export default function Admin() {
+         )}
+       </div>
+ 
++      <div className="row export">
++        <span>⬇️ تصدير كل الأسئلة:</span>
++        {EXPORTS.map(([f, label]) => (
++          <button key={f} className="btn alt sm" onClick={() => download(f)}>
++            {label}
++          </button>
++        ))}
++      </div>
++
+       <datalist id="flag-codes">
+         {flags.map((f) => (
+           <option key={f} value={f} />
+diff --git a/src/api.js b/src/api.js
+index cf504b8..8eab2f3 100644
+--- a/src/api.js
++++ b/src/api.js
+@@ -85,6 +85,26 @@ export const api = {
+   addGroup: (b) => call("/groups", { method: "POST", body: b, admin: true }),
+   updateGroup: (id, b) => call(`/groups/${id}`, { method: "PUT", body: b, admin: true }),
+   deleteGroup: (id) => call(`/groups/${id}`, { method: "DELETE", admin: true }),
++  // download everything as a file: format = "js" | "txt" | "json"  -> Blob
++  exportFile: async (format) => {
++    const k = getAdminKey();
++    let res;
++    try {
++      res = await fetch(`${BASE}/export?format=${encodeURIComponent(format)}`, { headers: k ? { "x-admin-key": k } : {} });
++    } catch {
++      throw new Error("تعذّر الاتصال بالخادم");
++    }
++    if (!res.ok) {
++      let d = null;
++      try {
++        d = await res.json();
++      } catch {
++        /* not json */
++      }
++      throw new Error(d?.error || `خطأ في الخادم (${res.status})`);
++    }
++    return res.blob();
++  },
+   flags: () => call("/flags"),
+   putFlag: (code, svg) => call(`/flags/${encodeURIComponent(code)}`, { method: "PUT", body: { svg }, admin: true }),
+   deleteFlag: (code) => call(`/flags/${encodeURIComponent(code)}`, { method: "DELETE", admin: true }),
+diff --git a/src/styles.css b/src/styles.css
+index 4489a71..b90a0e0 100644
+--- a/src/styles.css
++++ b/src/styles.css
+@@ -98,3 +98,4 @@ select option{background:var(--panel);color:var(--ink)}
+ .flagcell{background:var(--panel);border-radius:10px;padding:8px;text-align:center;display:flex;flex-direction:column;gap:4px;align-items:center}
+ .flagcell img{width:80px;height:54px;object-fit:contain;background:#fff;border-radius:4px}
+ @media(max-width:800px){.arow,.arow.cat-row{grid-template-columns:1fr}}
++.export{align-items:center;margin:4px 0 14px}

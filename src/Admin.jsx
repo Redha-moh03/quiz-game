@@ -4,6 +4,11 @@ import { LEVELS } from "./constants.js";
 
 const POINTS = LEVELS.map((l) => l.points);
 const MODE_LABEL = { normal: "عادي", secret: "سرّي (QR)" };
+const EXPORTS = [
+  ["js", "questions.js (نفس صيغة الملف القديم)"],
+  ["txt", "ملف نصي مقروء (.txt)"],
+  ["json", "JSON (نسخة كاملة)"],
+];
 
 export default function Admin() {
   const [auth, setAuth] = useState("checking"); // checking | need-key | ok | error
@@ -98,6 +103,23 @@ export default function Admin() {
       </div>
     );
 
+  const download = async (format) => {
+    try {
+      const blob = await api.exportFile(format);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `questions-${new Date().toISOString().slice(0, 10)}.${format}`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      say("تم تنزيل الملف ✓");
+    } catch (e) {
+      say(e.message, true);
+    }
+  };
+
   const tabs = [
     ["questions", "الأسئلة"],
     ["categories", "الفئات"],
@@ -125,6 +147,15 @@ export default function Admin() {
             خروج
           </button>
         )}
+      </div>
+
+      <div className="row export">
+        <span>⬇️ تصدير كل الأسئلة:</span>
+        {EXPORTS.map(([f, label]) => (
+          <button key={f} className="btn alt sm" onClick={() => download(f)}>
+            {label}
+          </button>
+        ))}
       </div>
 
       <datalist id="flag-codes">
