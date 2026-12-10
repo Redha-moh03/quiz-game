@@ -1,0 +1,3098 @@
+diff --git a/.gitignore b/.gitignore
+index b512c09..9980c1e 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -1 +1,6 @@
+-node_modules
+\ No newline at end of file
++node_modules
++dist
++.env
++server/.env
++server/backups
++.DS_Store
+diff --git a/README.txt b/README.txt
+index db0c70f..5ca62e2 100644
+--- a/README.txt
++++ b/README.txt
+@@ -1,5 +1,57 @@
+-تشغيل اللعبة:
+-1) npm install
+-2) npm run dev
+-لإضافة أسئلة: عدّل src/data/questions.js (صيغة ['السؤال','الإجابة']) — أضف حتى 50 سؤالاً لكل مستوى.
+-لتغيير الفئات: src/data/categories.js
++Arabic Jeopardy (تحدي الفرق)
++=============================
++
++Everything (questions, categories, groups, flags) now lives in MongoDB.
++The game, the admin page and the phone "secret word" page are all served by the same React app.
++
++
++FIRST-TIME SETUP
++----------------
++1) npm install                       (root)
++   cd server && npm install          (server)
++
++2) cp server/.env.example server/.env   and fill it in:
++     MONGODB_URI  your database
++     ADMIN_KEY    password for the admin page (REQUIRED if the server is on the internet)
++     PUBLIC_URL   address phones open for the yes/no QR code, e.g. http://192.168.1.20:5173
++
++3) Database (only once, if you already ran "npm run seed" before):
++     cd server
++     npm run migrate:v2     groups + "secret" mode for the yesno category
++     npm run seed:flags     copies public/flags/*.svg into the database
++   Fresh database? run  npm run seed  first, then the two commands above.
++
++   After seed:flags worked you can delete the public/flags folder.
++   NEVER run "npm run seed -- --reset" again: it wipes everything you edited in the admin page.
++
++
++RUNNING
++-------
++Terminal 1:  cd server && npm run dev        (API on :5000)
++Terminal 2:  npm run dev                     (game on :5173, also reachable from your phone via http://<your-ip>:5173)
++
++Pages
++  #/            the game
++  #/admin       edit questions / categories / groups / flags
++  #/w/<token>   what a player sees after scanning the yes/no QR code
++
++
++YES / NO CATEGORY (secret word)
++-------------------------------
++When the "yesno" tile is opened, the screen shows a QR code instead of the word.
++The player who is answering scans it with his phone and taps "show the word";
++the timer starts at that moment. The word is never sent to the main screen.
++Any category can use this: Admin > Categories > mode = "سرّي (QR)".
++The phone must be able to reach the address in PUBLIC_URL (same Wi-Fi, or your deployed domain).
++
++
++DEPLOY
++------
++npm run build           (root)  -> dist/
++cd server && npm start         -> serves the API and dist/ together on one port
++Set PUBLIC_URL to your domain, ADMIN_KEY to something long, TRUST_PROXY=1 behind a proxy.
++
++
++BACKUP
++------
++cd server && npm run backup     -> server/backups/backup-<date>.json
+diff --git a/package-lock.json b/package-lock.json
+index 74ea0d7..5980ede 100644
+--- a/package-lock.json
++++ b/package-lock.json
+@@ -8,6 +8,7 @@
+       "name": "arabic-jeopardy",
+       "version": "1.0.0",
+       "dependencies": {
++        "qrcode.react": "^4.2.0",
+         "react": "^18.3.1",
+         "react-dom": "^18.3.1"
+       },
+@@ -852,9 +853,6 @@
+         "arm"
+       ],
+       "dev": true,
+-      "libc": [
+-        "glibc"
+-      ],
+       "license": "MIT",
+       "optional": true,
+       "os": [
+@@ -869,9 +867,6 @@
+         "arm"
+       ],
+       "dev": true,
+-      "libc": [
+-        "musl"
+-      ],
+       "license": "MIT",
+       "optional": true,
+       "os": [
+@@ -886,9 +881,6 @@
+         "arm64"
+       ],
+       "dev": true,
+-      "libc": [
+-        "glibc"
+-      ],
+       "license": "MIT",
+       "optional": true,
+       "os": [
+@@ -903,9 +895,6 @@
+         "arm64"
+       ],
+       "dev": true,
+-      "libc": [
+-        "musl"
+-      ],
+       "license": "MIT",
+       "optional": true,
+       "os": [
+@@ -920,9 +909,6 @@
+         "loong64"
+       ],
+       "dev": true,
+-      "libc": [
+-        "glibc"
+-      ],
+       "license": "MIT",
+       "optional": true,
+       "os": [
+@@ -937,9 +923,6 @@
+         "loong64"
+       ],
+       "dev": true,
+-      "libc": [
+-        "musl"
+-      ],
+       "license": "MIT",
+       "optional": true,
+       "os": [
+@@ -954,9 +937,6 @@
+         "ppc64"
+       ],
+       "dev": true,
+-      "libc": [
+-        "glibc"
+-      ],
+       "license": "MIT",
+       "optional": true,
+       "os": [
+@@ -971,9 +951,6 @@
+         "ppc64"
+       ],
+       "dev": true,
+-      "libc": [
+-        "musl"
+-      ],
+       "license": "MIT",
+       "optional": true,
+       "os": [
+@@ -988,9 +965,6 @@
+         "riscv64"
+       ],
+       "dev": true,
+-      "libc": [
+-        "glibc"
+-      ],
+       "license": "MIT",
+       "optional": true,
+       "os": [
+@@ -1005,9 +979,6 @@
+         "riscv64"
+       ],
+       "dev": true,
+-      "libc": [
+-        "musl"
+-      ],
+       "license": "MIT",
+       "optional": true,
+       "os": [
+@@ -1022,9 +993,6 @@
+         "s390x"
+       ],
+       "dev": true,
+-      "libc": [
+-        "glibc"
+-      ],
+       "license": "MIT",
+       "optional": true,
+       "os": [
+@@ -1039,9 +1007,6 @@
+         "x64"
+       ],
+       "dev": true,
+-      "libc": [
+-        "glibc"
+-      ],
+       "license": "MIT",
+       "optional": true,
+       "os": [
+@@ -1056,9 +1021,6 @@
+         "x64"
+       ],
+       "dev": true,
+-      "libc": [
+-        "musl"
+-      ],
+       "license": "MIT",
+       "optional": true,
+       "os": [
+@@ -1522,6 +1484,15 @@
+         "node": "^10 || ^12 || >=14"
+       }
+     },
++    "node_modules/qrcode.react": {
++      "version": "4.2.0",
++      "resolved": "https://registry.npmjs.org/qrcode.react/-/qrcode.react-4.2.0.tgz",
++      "integrity": "sha512-QpgqWi8rD9DsS9EP3z7BT+5lY5SFhsqGjpgW5DY/i3mK4M9DTBNz3ErMi8BWYEfI3L0d8GIbGmcdFAS1uIRGjA==",
++      "license": "ISC",
++      "peerDependencies": {
++        "react": "^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0"
++      }
++    },
+     "node_modules/react": {
+       "version": "18.3.1",
+       "resolved": "https://registry.npmjs.org/react/-/react-18.3.1.tgz",
+diff --git a/package.json b/package.json
+index 094c16a..289d039 100644
+--- a/package.json
++++ b/package.json
+@@ -1 +1 @@
+-{"name":"arabic-jeopardy","private":true,"version":"1.0.0","type":"module","scripts":{"dev":"vite","build":"vite build","preview":"vite preview"},"dependencies":{"react":"^18.3.1","react-dom":"^18.3.1"},"devDependencies":{"@vitejs/plugin-react":"^4.3.1","vite":"^5.4.0"}}
++{"name":"arabic-jeopardy","private":true,"version":"1.0.0","type":"module","scripts":{"dev":"vite","build":"vite build","preview":"vite preview"},"dependencies":{"qrcode.react":"^4.2.0","react":"^18.3.1","react-dom":"^18.3.1"},"devDependencies":{"@vitejs/plugin-react":"^4.3.1","vite":"^5.4.0"}}
+\ No newline at end of file
+diff --git a/server/.env.example b/server/.env.example
+new file mode 100644
+index 0000000..eb6b0b5
+--- /dev/null
++++ b/server/.env.example
+@@ -0,0 +1,19 @@
++# MongoDB connection string (Atlas or local)
++MONGODB_URI=mongodb://127.0.0.1:27017/quiz-game
++
++PORT=5000
++
++# Comma separated list of allowed browser origins. Empty = allow all (fine for local use).
++CLIENT_ORIGIN=
++
++# REQUIRED if the server is reachable from the internet. Needed for the admin page (#/admin).
++# If empty, anyone who can reach the server can edit/delete questions.
++ADMIN_KEY=
++
++# The address PHONES must open for the yes/no QR code, e.g. your computer's LAN address
++# while playing at home (http://192.168.1.20:5173) or your real domain once deployed.
++# If empty the game uses the address of the browser tab (does NOT work from a phone when it is "localhost").
++PUBLIC_URL=
++
++# Set to 1 when running behind a reverse proxy (Render, Railway, nginx...) so rate limiting sees real IPs
++TRUST_PROXY=
+diff --git a/server/index.js b/server/index.js
+index cab5f00..03ff612 100644
+--- a/server/index.js
++++ b/server/index.js
+@@ -7,24 +7,42 @@ import path from "node:path";
+ import { fileURLToPath } from "node:url";
+ import Category from "./models/Category.js";
+ import Question from "./models/Question.js";
++import Group from "./models/Group.js";
++import Flag from "./models/Flag.js";
++import Reveal from "./models/Reveal.js";
+ import categoriesRouter from "./routes/categories.js";
++import groupsRouter from "./routes/groups.js";
+ import questionsRouter from "./routes/questions.js";
++import flagsRouter from "./routes/flags.js";
++import revealRouter from "./routes/reveal.js";
++import { requireAdmin } from "./middleware/admin.js";
+ 
+-const { MONGODB_URI, PORT = 5000, CLIENT_ORIGIN = "", ADMIN_KEY } = process.env;
++const { MONGODB_URI, PORT = 5000, CLIENT_ORIGIN = "", ADMIN_KEY, PUBLIC_URL = "", TRUST_PROXY } = process.env;
+ if (!MONGODB_URI) {
+   console.error("❌ MONGODB_URI is missing. Copy server/.env.example to server/.env and fill it in.");
+   process.exit(1);
+ }
+ 
+ const app = express();
++if (TRUST_PROXY) app.set("trust proxy", Number(TRUST_PROXY) || TRUST_PROXY);
+ const origins = CLIENT_ORIGIN.split(",").map((s) => s.trim()).filter(Boolean);
+ app.use(cors({ origin: origins.length ? origins : true }));
++
++// flags has its own (bigger) JSON parser for SVG uploads, so it is mounted BEFORE the global one
++app.use("/api/flags", flagsRouter);
+ app.use(express.json({ limit: "100kb" }));
+ 
+-// lets the UI know whether it must ask for the admin key
+-app.get("/api/config", (_req, res) => res.json({ adminKeyRequired: Boolean(ADMIN_KEY) }));
++// lets the UI know whether it must ask for the admin key, and which address phones should open (QR code)
++app.get("/api/config", (_req, res) =>
++  res.json({ adminKeyRequired: Boolean(ADMIN_KEY), publicUrl: PUBLIC_URL.replace(/\/+$/, "") }),
++);
++// the admin page uses this to check the key it was given
++app.get("/api/admin/check", requireAdmin, (_req, res) => res.json({ ok: true }));
++
+ app.use("/api/categories", categoriesRouter);
++app.use("/api/groups", groupsRouter);
+ app.use("/api/questions", questionsRouter);
++app.use("/api/reveal", revealRouter);
+ app.use("/api", (_req, res) => res.status(404).json({ error: "المسار غير موجود" }));
+ 
+ // Optional: if you ran `npm run build` in the repo root, serve the built game too
+@@ -37,14 +55,19 @@ if (fs.existsSync(dist)) {
+ 
+ // eslint-disable-next-line no-unused-vars
+ app.use((err, _req, res, _next) => {
++  if (err?.type === "entity.too.large") return res.status(413).json({ error: "الحجم كبير جداً" });
++  if (err?.type === "entity.parse.failed") return res.status(400).json({ error: "JSON غير صالح" });
+   console.error(err);
+   res.status(500).json({ error: "خطأ في الخادم" });
+ });
+ 
+ try {
+   await mongoose.connect(MONGODB_URI, { serverSelectionTimeoutMS: 8000 });
+-  await Promise.all([Category.init(), Question.init()]); // make sure indexes exist
++  await Promise.all([Category.init(), Question.init(), Group.init(), Flag.init()]); // indexes
++  // the TTL index lets MongoDB delete old QR tokens by itself; the game still works without it
++  await Reveal.init().catch((e) => console.warn("⚠️  Could not create the QR token TTL index:", e.message));
+   console.log("✅ MongoDB connected");
++  if (!ADMIN_KEY) console.warn("⚠️  ADMIN_KEY is empty: anyone who can reach this server can edit/delete questions.");
+   app.listen(PORT, () => console.log(`🚀 API running on http://localhost:${PORT}`));
+ } catch (e) {
+   console.error("❌ Could not connect to MongoDB:", e.message);
+diff --git a/server/middleware/rateLimit.js b/server/middleware/rateLimit.js
+new file mode 100644
+index 0000000..8a1858b
+--- /dev/null
++++ b/server/middleware/rateLimit.js
+@@ -0,0 +1,17 @@
++// Tiny in-memory rate limiter (no extra dependency). Good enough for a party game.
++// Behind a reverse proxy set TRUST_PROXY=1 so req.ip is the real client address.
++export function limit(max, windowMs = 60_000) {
++  const hits = new Map(); // ip -> { n, reset }
++  setInterval(() => {
++    const now = Date.now();
++    for (const [ip, h] of hits) if (h.reset <= now) hits.delete(ip);
++  }, windowMs).unref();
++
++  return (req, res, next) => {
++    const now = Date.now();
++    let h = hits.get(req.ip);
++    if (!h || h.reset <= now) hits.set(req.ip, (h = { n: 0, reset: now + windowMs }));
++    if (++h.n > max) return res.status(429).json({ error: "طلبات كثيرة، حاول بعد قليل" });
++    next();
++  };
++}
+diff --git a/server/models/Category.js b/server/models/Category.js
+index 4361ecc..0c65d70 100644
+--- a/server/models/Category.js
++++ b/server/models/Category.js
+@@ -1,11 +1,18 @@
+ import mongoose from "mongoose";
+ 
++export const MODES = ["normal", "secret"];
++
+ const categorySchema = new mongoose.Schema(
+   {
+     // "key" is the id the frontend uses (e.g. "messi", "flags", "custom_ab12cd34")
+     key: { type: String, required: true, unique: true, trim: true },
+     name: { type: String, required: true, trim: true, maxlength: 60 },
+     icon: { type: String, default: "❓", trim: true, maxlength: 32 },
++    // which Group it belongs to (Group.key). null => shown under "أخرى"
++    groupKey: { type: String, default: null, index: true },
++    // "normal": question is shown on the main screen
++    // "secret": the word is only shown on the answering player's phone (QR code)
++    mode: { type: String, enum: MODES, default: "normal" },
+     // seeded categories keep their original order (0..N); new ones go after them
+     order: { type: Number, default: () => Date.now() },
+     source: { type: String, enum: ["seed", "user"], default: "user" },
+diff --git a/server/models/Flag.js b/server/models/Flag.js
+new file mode 100644
+index 0000000..a23eb8d
+--- /dev/null
++++ b/server/models/Flag.js
+@@ -0,0 +1,15 @@
++import mongoose from "mongoose";
++
++export const FLAG_CODE = /^[a-z0-9_-]{1,20}$/;
++
++// The SVG itself lives in the database, so flags are served by the API
++// (GET /api/flags/<code>.svg) instead of from public/flags.
++const flagSchema = new mongoose.Schema(
++  {
++    code: { type: String, required: true, unique: true, lowercase: true, trim: true, match: FLAG_CODE },
++    svg: { type: String, required: true, maxlength: 1_000_000 },
++  },
++  { timestamps: true },
++);
++
++export default mongoose.model("Flag", flagSchema);
+diff --git a/server/models/Group.js b/server/models/Group.js
+new file mode 100644
+index 0000000..96d00b5
+--- /dev/null
++++ b/server/models/Group.js
+@@ -0,0 +1,13 @@
++import mongoose from "mongoose";
++
++const groupSchema = new mongoose.Schema(
++  {
++    key: { type: String, required: true, unique: true, trim: true },
++    name: { type: String, required: true, trim: true, maxlength: 60 },
++    icon: { type: String, default: "📦", trim: true, maxlength: 32 },
++    order: { type: Number, default: () => Date.now() },
++  },
++  { timestamps: true },
++);
++
++export default mongoose.model("Group", groupSchema);
+diff --git a/server/models/Reveal.js b/server/models/Reveal.js
+new file mode 100644
+index 0000000..a745baf
+--- /dev/null
++++ b/server/models/Reveal.js
+@@ -0,0 +1,13 @@
++import mongoose from "mongoose";
++
++// One short-lived record per opened "secret" question.
++// The host shows a QR code containing `token`; the player's phone uses it to read the word.
++const revealSchema = new mongoose.Schema({
++  token: { type: String, required: true, unique: true },
++  questionId: { type: mongoose.Schema.Types.ObjectId, required: true },
++  viewedAt: { type: Date, default: null },
++  // MongoDB deletes the document automatically 6 hours after creation (TTL index)
++  createdAt: { type: Date, default: Date.now, expires: 6 * 60 * 60 },
++});
++
++export default mongoose.model("Reveal", revealSchema);
+diff --git a/server/package.json b/server/package.json
+index d2f5e0f..a89e311 100644
+--- a/server/package.json
++++ b/server/package.json
+@@ -1,7 +1,7 @@
+ {
+   "name": "quiz-game-server",
+   "private": true,
+-  "version": "1.0.0",
++  "version": "1.1.0",
+   "type": "module",
+   "main": "index.js",
+   "scripts": {
+@@ -9,7 +9,9 @@
+     "start": "node index.js",
+     "seed": "node scripts/seed.js",
+     "seed:dry": "node scripts/seed.js --dry",
+-    "seed:reset": "node scripts/seed.js --reset"
++    "seed:flags": "node scripts/seed-flags.js",
++    "migrate:v2": "node scripts/migrate-v2.js",
++    "backup": "node scripts/backup.js"
+   },
+   "dependencies": {
+     "cors": "^2.8.5",
+diff --git a/server/routes/categories.js b/server/routes/categories.js
+index 87a56f0..bc9cd9a 100644
+--- a/server/routes/categories.js
++++ b/server/routes/categories.js
+@@ -1,57 +1,110 @@
+ import { Router } from "express";
+ import crypto from "node:crypto";
+-import Category from "../models/Category.js";
++import Category, { MODES } from "../models/Category.js";
++import Group from "../models/Group.js";
+ import Question from "../models/Question.js";
+ import { requireAdmin } from "../middleware/admin.js";
+ 
+ const router = Router();
+ const clean = (v) => (typeof v === "string" ? v.trim() : "");
+ const emptyCounts = () => ({ 200: 0, 400: 0, 600: 0 });
++const iconOk = (icon) => [...new Intl.Segmenter().segment(icon)].length <= 4;
++const shape = (c, counts = emptyCounts()) => ({
++  id: c.key,
++  name: c.name,
++  icon: c.icon,
++  groupKey: c.groupKey ?? null,
++  mode: c.mode || "normal",
++  counts,
++});
+ 
+-// GET /api/categories  ->  [{ id, name, icon, counts: {200,400,600} }]
++// GET /api/categories -> [{ id, name, icon, groupKey, mode, counts: {200,400,600} }]
+ router.get("/", async (_req, res, next) => {
+   try {
+     const [cats, counts] = await Promise.all([
+       Category.find().sort({ order: 1, _id: 1 }).lean(),
+-      Question.aggregate([
+-        { $group: { _id: { k: "$categoryKey", p: "$points" }, n: { $sum: 1 } } },
+-      ]),
++      Question.aggregate([{ $group: { _id: { k: "$categoryKey", p: "$points" }, n: { $sum: 1 } } }]),
+     ]);
+     const map = {};
+     for (const c of counts) (map[c._id.k] ||= emptyCounts())[c._id.p] = c.n;
+-
+-    res.json(
+-      cats.map((c) => ({
+-        id: c.key,
+-        name: c.name,
+-        icon: c.icon,
+-        counts: map[c.key] || emptyCounts(),
+-      })),
+-    );
++    res.set("Cache-Control", "no-store");
++    res.json(cats.map((c) => shape(c, map[c.key] || emptyCounts())));
+   } catch (e) {
+     next(e);
+   }
+ });
+ 
+-// POST /api/categories  { name, icon }  ->  the new category
++// POST /api/categories { name, icon?, groupKey?, mode? }
+ router.post("/", requireAdmin, async (req, res, next) => {
+   try {
+-    const name = clean(req.body?.name);
+-    const icon = clean(req.body?.icon) || "❓";
++    const b = req.body || {};
++    const name = clean(b.name);
++    const icon = clean(b.icon) || "❓";
++    const groupKey = b.groupKey ? clean(b.groupKey) : null;
++    const mode = b.mode || "normal";
+ 
+     if (!name) return res.status(400).json({ error: "اسم الفئة مطلوب" });
+-    if (name.length > 60)
+-      return res.status(400).json({ error: "اسم الفئة طويل (الحد 60 حرفاً)" });
+-    const iconLen = [...new Intl.Segmenter().segment(icon)].length;
+-    if (iconLen > 4)
+-      return res.status(400).json({ error: "الأيقونة يجب أن تكون إيموجي واحداً" });
+-
+-    if (await Category.exists({ name }))
+-      return res.status(409).json({ error: "توجد فئة بهذا الاسم مسبقاً" });
++    if (name.length > 60) return res.status(400).json({ error: "اسم الفئة طويل (الحد 60 حرفاً)" });
++    if (!iconOk(icon)) return res.status(400).json({ error: "الأيقونة يجب أن تكون إيموجي واحداً" });
++    if (!MODES.includes(mode)) return res.status(400).json({ error: "نمط غير صالح" });
++    if (groupKey && !(await Group.exists({ key: groupKey })))
++      return res.status(404).json({ error: "المجموعة غير موجودة" });
++    if (await Category.exists({ name })) return res.status(409).json({ error: "توجد فئة بهذا الاسم مسبقاً" });
+ 
+     const key = "custom_" + crypto.randomBytes(4).toString("hex");
+-    await Category.create({ key, name, icon, source: "user" });
+-    res.status(201).json({ id: key, name, icon, counts: emptyCounts() });
++    const cat = await Category.create({ key, name, icon, groupKey, mode, source: "user" });
++    res.status(201).json(shape(cat));
++  } catch (e) {
++    next(e);
++  }
++});
++
++// PUT /api/categories/:id { name?, icon?, groupKey?, mode? }   (groupKey: null => "أخرى")
++router.put("/:id", requireAdmin, async (req, res, next) => {
++  try {
++    const cat = await Category.findOne({ key: req.params.id });
++    if (!cat) return res.status(404).json({ error: "الفئة غير موجودة" });
++    const b = req.body || {};
++
++    if ("name" in b) {
++      const name = clean(b.name);
++      if (!name || name.length > 60) return res.status(400).json({ error: "اسم الفئة غير صالح" });
++      if (await Category.exists({ name, key: { $ne: cat.key } }))
++        return res.status(409).json({ error: "توجد فئة بهذا الاسم مسبقاً" });
++      cat.name = name;
++    }
++    if ("icon" in b) {
++      const icon = clean(b.icon) || "❓";
++      if (!iconOk(icon)) return res.status(400).json({ error: "الأيقونة يجب أن تكون إيموجي واحداً" });
++      cat.icon = icon;
++    }
++    if ("groupKey" in b) {
++      const gk = b.groupKey ? clean(b.groupKey) : null;
++      if (gk && !(await Group.exists({ key: gk }))) return res.status(404).json({ error: "المجموعة غير موجودة" });
++      cat.groupKey = gk;
++    }
++    if ("mode" in b) {
++      if (!MODES.includes(b.mode)) return res.status(400).json({ error: "نمط غير صالح" });
++      cat.mode = b.mode;
++    }
++    await cat.save();
++    res.json(shape(cat));
++  } catch (e) {
++    next(e);
++  }
++});
++
++// DELETE /api/categories/:id            -> refused (409) if it still has questions
++// DELETE /api/categories/:id?force=true -> deletes the category AND its questions
++router.delete("/:id", requireAdmin, async (req, res, next) => {
++  try {
++    const cat = await Category.findOne({ key: req.params.id });
++    if (!cat) return res.status(404).json({ error: "الفئة غير موجودة" });
++    const n = await Question.countDocuments({ categoryKey: cat.key });
++    if (n && req.query.force !== "true")
++      return res.status(409).json({ error: `الفئة فيها ${n} سؤال`, questions: n });
++    await Promise.all([Question.deleteMany({ categoryKey: cat.key }), cat.deleteOne()]);
++    res.json({ ok: true, deletedQuestions: n });
+   } catch (e) {
+     next(e);
+   }
+diff --git a/server/routes/flags.js b/server/routes/flags.js
+new file mode 100644
+index 0000000..1718f2c
+--- /dev/null
++++ b/server/routes/flags.js
+@@ -0,0 +1,65 @@
++import { Router } from "express";
++import express from "express";
++import Flag, { FLAG_CODE } from "../models/Flag.js";
++import { requireAdmin } from "../middleware/admin.js";
++
++const router = Router();
++
++// GET /api/flags -> ["ae","bh",...]
++router.get("/", async (_req, res, next) => {
++  try {
++    const rows = await Flag.find({}, { code: 1, _id: 0 }).sort({ code: 1 }).lean();
++    res.json(rows.map((r) => r.code));
++  } catch (e) {
++    next(e);
++  }
++});
++
++// GET /api/flags/sa.svg -> the image (used as <img src="/api/flags/sa.svg">)
++router.get("/:code.svg", async (req, res, next) => {
++  try {
++    const code = String(req.params.code).toLowerCase();
++    const flag = FLAG_CODE.test(code) && (await Flag.findOne({ code }, { svg: 1 }).lean());
++    if (!flag) return res.status(404).type("text/plain").send("not found");
++    res.set({
++      "Content-Type": "image/svg+xml; charset=utf-8",
++      "Cache-Control": "public, max-age=86400",
++      "X-Content-Type-Options": "nosniff",
++      // if someone opens the URL directly, nothing inside the SVG may run
++      "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox",
++    });
++    res.send(flag.svg);
++  } catch (e) {
++    next(e);
++  }
++});
++
++// PUT /api/flags/xx { svg } -> add or replace a flag
++router.put("/:code", requireAdmin, express.json({ limit: "1.5mb" }), async (req, res, next) => {
++  try {
++    const code = String(req.params.code).toLowerCase();
++    const svg = typeof req.body?.svg === "string" ? req.body.svg.trim() : "";
++    if (!FLAG_CODE.test(code)) return res.status(400).json({ error: "رمز العلم غير صالح (حروف/أرقام لاتينية فقط)" });
++    if (!/^(<\?xml[^>]*>\s*)?(<!--[\s\S]*?-->\s*)*<svg[\s>]/i.test(svg))
++      return res.status(400).json({ error: "الملف ليس SVG صالحاً" });
++    if (svg.length > 1_000_000) return res.status(400).json({ error: "الملف كبير (الحد 1MB)" });
++    if (/<script|javascript:|\son\w+\s*=|<foreignObject/i.test(svg))
++      return res.status(400).json({ error: "الـ SVG يحتوي على عناصر غير مسموحة" });
++    await Flag.updateOne({ code }, { $set: { svg } }, { upsert: true });
++    res.json({ ok: true, code });
++  } catch (e) {
++    next(e);
++  }
++});
++
++router.delete("/:code", requireAdmin, async (req, res, next) => {
++  try {
++    const r = await Flag.deleteOne({ code: String(req.params.code).toLowerCase() });
++    if (!r.deletedCount) return res.status(404).json({ error: "العلم غير موجود" });
++    res.json({ ok: true });
++  } catch (e) {
++    next(e);
++  }
++});
++
++export default router;
+diff --git a/server/routes/groups.js b/server/routes/groups.js
+new file mode 100644
+index 0000000..747fd03
+--- /dev/null
++++ b/server/routes/groups.js
+@@ -0,0 +1,75 @@
++import { Router } from "express";
++import crypto from "node:crypto";
++import Group from "../models/Group.js";
++import Category from "../models/Category.js";
++import { requireAdmin } from "../middleware/admin.js";
++
++const router = Router();
++const clean = (v) => (typeof v === "string" ? v.trim() : "");
++const iconOk = (icon) => [...new Intl.Segmenter().segment(icon)].length <= 4;
++const shape = (g) => ({ id: g.key, name: g.name, icon: g.icon });
++
++// GET /api/groups -> [{ id, name, icon }]
++router.get("/", async (_req, res, next) => {
++  try {
++    const groups = await Group.find().sort({ order: 1, _id: 1 }).lean();
++    res.set("Cache-Control", "no-store");
++    res.json(groups.map(shape));
++  } catch (e) {
++    next(e);
++  }
++});
++
++// POST /api/groups { name, icon? }
++router.post("/", requireAdmin, async (req, res, next) => {
++  try {
++    const name = clean(req.body?.name);
++    const icon = clean(req.body?.icon) || "📦";
++    if (!name || name.length > 60) return res.status(400).json({ error: "اسم المجموعة غير صالح" });
++    if (!iconOk(icon)) return res.status(400).json({ error: "الأيقونة يجب أن تكون إيموجي واحداً" });
++    if (await Group.exists({ name })) return res.status(409).json({ error: "توجد مجموعة بهذا الاسم مسبقاً" });
++    const g = await Group.create({ key: "grp_" + crypto.randomBytes(4).toString("hex"), name, icon });
++    res.status(201).json(shape(g));
++  } catch (e) {
++    next(e);
++  }
++});
++
++// PUT /api/groups/:id { name?, icon? }
++router.put("/:id", requireAdmin, async (req, res, next) => {
++  try {
++    const g = await Group.findOne({ key: req.params.id });
++    if (!g) return res.status(404).json({ error: "المجموعة غير موجودة" });
++    const b = req.body || {};
++    if ("name" in b) {
++      const name = clean(b.name);
++      if (!name || name.length > 60) return res.status(400).json({ error: "اسم المجموعة غير صالح" });
++      if (await Group.exists({ name, key: { $ne: g.key } }))
++        return res.status(409).json({ error: "توجد مجموعة بهذا الاسم مسبقاً" });
++      g.name = name;
++    }
++    if ("icon" in b) {
++      const icon = clean(b.icon) || "📦";
++      if (!iconOk(icon)) return res.status(400).json({ error: "الأيقونة يجب أن تكون إيموجي واحداً" });
++      g.icon = icon;
++    }
++    await g.save();
++    res.json(shape(g));
++  } catch (e) {
++    next(e);
++  }
++});
++
++// DELETE /api/groups/:id  -> its categories move to "أخرى" (groupKey = null)
++router.delete("/:id", requireAdmin, async (req, res, next) => {
++  try {
++    const g = await Group.findOneAndDelete({ key: req.params.id });
++    if (!g) return res.status(404).json({ error: "المجموعة غير موجودة" });
++    await Category.updateMany({ groupKey: g.key }, { $set: { groupKey: null } });
++    res.json({ ok: true });
++  } catch (e) {
++    next(e);
++  }
++});
++
++export default router;
+diff --git a/server/routes/questions.js b/server/routes/questions.js
+index c03e7a4..b91f402 100644
+--- a/server/routes/questions.js
++++ b/server/routes/questions.js
+@@ -1,14 +1,20 @@
+ import { Router } from "express";
++import mongoose from "mongoose";
+ import Category from "../models/Category.js";
+ import Question, { LEVELS } from "../models/Question.js";
+ import { requireAdmin } from "../middleware/admin.js";
+ 
+ const router = Router();
+ const clean = (v) => (typeof v === "string" ? v.trim() : "");
++const validId = mongoose.isValidObjectId;
++const IMG = /^[a-z0-9_-]{1,20}$/i;
++// duplicate-key error (MongoDB sends code 11000; some compatible servers only send a message)
++const isDup = (e) => e?.code === 11000 || /E11000|duplicate key|UNIQUE constraint/i.test(e?.message || "");
+ 
+ // GET /api/questions?cats=messi,flags,...
+-// Returns the SAME shape as src/data/questions.js:
+-//   { messi: { 200: [[q, a], ...], 400: [...], 600: [...] }, flags: { 200: [[q, a, "sa"], ...] } }
++// -> { messi: { 200: [{id,q,a,img?}], 400: [...], 600: [...] }, ... }
++// For categories in "secret" mode (yes/no) only { id, secret: true } is sent:
++// the word itself never reaches the main screen, only the player's phone (see routes/reveal.js).
+ router.get("/", async (req, res, next) => {
+   try {
+     const keys = String(req.query.cats || "")
+@@ -16,26 +22,62 @@ router.get("/", async (req, res, next) => {
+       .map((s) => s.trim())
+       .filter(Boolean)
+       .slice(0, 30);
+-    if (!keys.length)
+-      return res.status(400).json({ error: "حدد الفئات عبر ?cats=a,b,c" });
++    if (!keys.length) return res.status(400).json({ error: "حدد الفئات عبر ?cats=a,b,c" });
+ 
+-    const rows = await Question.find({ categoryKey: { $in: keys } })
+-      .sort({ _id: 1 }) // stable order: new questions are always appended
+-      .lean();
++    const [cats, rows] = await Promise.all([
++      Category.find({ key: { $in: keys } }, { key: 1, mode: 1 }).lean(),
++      Question.find({ categoryKey: { $in: keys } }).sort({ _id: 1 }).lean(),
++    ]);
++    const secret = new Set(cats.filter((c) => c.mode === "secret").map((c) => c.key));
+ 
+     const out = {};
+     for (const k of keys) out[k] = { 200: [], 400: [], 600: [] };
+-    for (const r of rows) out[r.categoryKey][r.points].push(r.img ? [r.q, r.a, r.img] : [r.q, r.a]);
++    for (const r of rows) {
++      const id = String(r._id);
++      out[r.categoryKey][r.points].push(
++        secret.has(r.categoryKey)
++          ? { id, secret: true }
++          : { id, q: r.q, a: r.a, ...(r.img && { img: r.img }) },
++      );
++    }
++    res.set("Cache-Control", "no-store"); // edits made in the admin page must show up immediately
+     res.json(out);
+   } catch (e) {
+     next(e);
+   }
+ });
+ 
++// GET /api/questions/admin?cat=messi&points=200&search=word&page=1  (includes _id, paginated)
++router.get("/admin", requireAdmin, async (req, res, next) => {
++  try {
++    const f = {};
++    if (req.query.cat) f.categoryKey = String(req.query.cat);
++    if (LEVELS.includes(Number(req.query.points))) f.points = Number(req.query.points);
++    const s = clean(req.query.search);
++    if (s) {
++      const rx = new RegExp(s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
++      f.$or = [{ q: rx }, { a: rx }];
++    }
++    const page = Math.max(1, Number(req.query.page) || 1);
++    const limit = 50;
++    const [items, total] = await Promise.all([
++      Question.find(f)
++        .sort({ _id: 1 })
++        .skip((page - 1) * limit)
++        .limit(limit)
++        .lean(),
++      Question.countDocuments(f),
++    ]);
++    res.json({ items, total, page, pages: Math.max(1, Math.ceil(total / limit)) });
++  } catch (e) {
++    next(e);
++  }
++});
++
+ // POST /api/questions  { categoryId, points, q, a, img? }
+ router.post("/", requireAdmin, async (req, res, next) => {
+   try {
+-    const categoryKey = clean(req.body?.categoryId);
++    const categoryKey = clean(req.body?.categoryId ?? req.body?.categoryKey);
+     const points = Number(req.body?.points);
+     const q = clean(req.body?.q);
+     const a = clean(req.body?.a);
+@@ -46,20 +88,84 @@ router.post("/", requireAdmin, async (req, res, next) => {
+     if (!q || !a) return res.status(400).json({ error: "السؤال والإجابة مطلوبان" });
+     if (q.length > 600) return res.status(400).json({ error: "السؤال طويل (الحد 600 حرف)" });
+     if (a.length > 300) return res.status(400).json({ error: "الإجابة طويلة (الحد 300 حرف)" });
+-    if (img && !/^[a-z0-9_-]{1,20}$/i.test(img))
+-      return res.status(400).json({ error: "رمز الصورة غير صالح" });
++    if (img && !IMG.test(img)) return res.status(400).json({ error: "رمز الصورة غير صالح" });
+ 
+     if (!(await Category.exists({ key: categoryKey })))
+       return res.status(404).json({ error: "الفئة غير موجودة" });
+ 
++    let doc;
+     try {
+-      await Question.create({ categoryKey, points, q, a, ...(img && { img }), source: "user" });
++      doc = await Question.create({ categoryKey, points, q, a, ...(img && { img }), source: "user" });
+     } catch (e) {
+-      if (e?.code === 11000)
++      if (isDup(e))
+         return res.status(409).json({ error: "هذا السؤال موجود مسبقاً في نفس الفئة والمستوى" });
+       throw e;
+     }
+-    res.status(201).json({ ok: true });
++    res.status(201).json(doc);
++  } catch (e) {
++    next(e);
++  }
++});
++
++// PUT /api/questions/:id  { q?, a?, points?, categoryKey?, img? }
++// e.g. move a question from 200 to 600:  PUT { "points": 600 }
++router.put("/:id", requireAdmin, async (req, res, next) => {
++  try {
++    if (!validId(req.params.id)) return res.status(400).json({ error: "معرّف غير صالح" });
++    const b = req.body || {};
++    const $set = {};
++    const $unset = {};
++
++    if ("q" in b) {
++      const q = clean(b.q);
++      if (!q || q.length > 600) return res.status(400).json({ error: "السؤال غير صالح (الحد 600 حرف)" });
++      $set.q = q;
++    }
++    if ("a" in b) {
++      const a = clean(b.a);
++      if (!a || a.length > 300) return res.status(400).json({ error: "الإجابة غير صالحة (الحد 300 حرف)" });
++      $set.a = a;
++    }
++    if ("points" in b) {
++      const p = Number(b.points);
++      if (!LEVELS.includes(p)) return res.status(400).json({ error: "المستوى يجب أن يكون 200 أو 400 أو 600" });
++      $set.points = p;
++    }
++    if ("categoryKey" in b) {
++      const k = clean(b.categoryKey);
++      if (!(await Category.exists({ key: k }))) return res.status(404).json({ error: "الفئة غير موجودة" });
++      $set.categoryKey = k;
++    }
++    if ("img" in b) {
++      const img = clean(b.img);
++      if (!img) $unset.img = "";
++      else if (!IMG.test(img)) return res.status(400).json({ error: "رمز الصورة غير صالح" });
++      else $set.img = img;
++    }
++
++    const update = {
++      ...(Object.keys($set).length && { $set }),
++      ...(Object.keys($unset).length && { $unset }),
++    };
++    if (!Object.keys(update).length) return res.status(400).json({ error: "لا يوجد ما يُحدَّث" });
++
++    const doc = await Question.findByIdAndUpdate(req.params.id, update, { new: true, runValidators: true });
++    if (!doc) return res.status(404).json({ error: "السؤال غير موجود" });
++    res.json(doc);
++  } catch (e) {
++    if (isDup(e))
++      return res.status(409).json({ error: "يوجد سؤال مطابق في نفس الفئة والمستوى" });
++    next(e);
++  }
++});
++
++// DELETE /api/questions/:id
++router.delete("/:id", requireAdmin, async (req, res, next) => {
++  try {
++    if (!validId(req.params.id)) return res.status(400).json({ error: "معرّف غير صالح" });
++    const doc = await Question.findByIdAndDelete(req.params.id);
++    if (!doc) return res.status(404).json({ error: "السؤال غير موجود" });
++    res.json({ ok: true });
+   } catch (e) {
+     next(e);
+   }
+diff --git a/server/routes/reveal.js b/server/routes/reveal.js
+new file mode 100644
+index 0000000..0a6476f
+--- /dev/null
++++ b/server/routes/reveal.js
+@@ -0,0 +1,85 @@
++import { Router } from "express";
++import crypto from "node:crypto";
++import mongoose from "mongoose";
++import Category from "../models/Category.js";
++import Question from "../models/Question.js";
++import Reveal from "../models/Reveal.js";
++import { limit } from "../middleware/rateLimit.js";
++
++// "Secret word" flow (yes/no category):
++//   1. host opens the question      -> POST /api/reveal {questionId}  -> { token }   (QR = <site>/#/w/<token>)
++//   2. host polls                   -> GET  /api/reveal/:token/status -> { viewed }
++//   3. player's phone taps "show"   -> GET  /api/reveal/:token        -> { word }    (marks it viewed => timer starts)
++//   4. host presses "show answer"   -> GET  /api/reveal/:token/answer -> { q, a }
++const router = Router();
++const TOKEN = /^[a-f0-9]{24}$/;
++
++router.use((_req, res, next) => {
++  res.set("Cache-Control", "no-store");
++  next();
++});
++
++router.post("/", limit(60), async (req, res, next) => {
++  try {
++    const id = String(req.body?.questionId || "");
++    if (!mongoose.isValidObjectId(id)) return res.status(400).json({ error: "معرّف السؤال غير صالح" });
++    const question = await Question.findById(id, { categoryKey: 1 }).lean();
++    if (!question) return res.status(404).json({ error: "السؤال غير موجود" });
++    const cat = await Category.findOne({ key: question.categoryKey }, { mode: 1 }).lean();
++    if (cat?.mode !== "secret")
++      return res.status(400).json({ error: "هذه الفئة لا تستخدم الكشف عبر الهاتف" });
++
++    const token = crypto.randomBytes(12).toString("hex");
++    await Reveal.create({ token, questionId: question._id });
++    res.status(201).json({ token });
++  } catch (e) {
++    next(e);
++  }
++});
++
++const find = async (req, res) => {
++  const token = String(req.params.token);
++  const r = TOKEN.test(token) && (await Reveal.findOne({ token }).lean());
++  if (!r) {
++    res.status(404).json({ error: "الرابط منتهي أو غير صالح" });
++    return null;
++  }
++  return r;
++};
++
++router.get("/:token/status", limit(300), async (req, res, next) => {
++  try {
++    const r = await find(req, res);
++    if (r) res.json({ viewed: Boolean(r.viewedAt) });
++  } catch (e) {
++    next(e);
++  }
++});
++
++router.get("/:token/answer", limit(120), async (req, res, next) => {
++  try {
++    const r = await find(req, res);
++    if (!r) return;
++    const q = await Question.findById(r.questionId).lean();
++    if (!q) return res.status(404).json({ error: "السؤال غير موجود" });
++    res.json({ q: q.q, a: q.a, ...(q.img && { img: q.img }) });
++  } catch (e) {
++    next(e);
++  }
++});
++
++router.get("/:token", limit(120), async (req, res, next) => {
++  try {
++    const r = await find(req, res);
++    if (!r) return;
++    const q = await Question.findById(r.questionId, { q: 1 }).lean();
++    if (!q) return res.status(404).json({ error: "السؤال غير موجود" });
++    // remember the FIRST view only (filter matches null or missing)
++    await Reveal.updateOne({ token: r.token, viewedAt: null }, { $set: { viewedAt: new Date() } });
++    res.json({ word: q.q });
++  } catch (e) {
++    next(e);
++  }
++});
++
++export default router;
+diff --git a/server/scripts/backup.js b/server/scripts/backup.js
+new file mode 100644
+index 0000000..345c856
+--- /dev/null
++++ b/server/scripts/backup.js
+@@ -0,0 +1,28 @@
++// Dumps everything to server/backups/backup-<date>.json  ->  npm run backup
++import "dotenv/config";
++import fs from "node:fs/promises";
++import path from "node:path";
++import { fileURLToPath } from "node:url";
++import mongoose from "mongoose";
++import Category from "../models/Category.js";
++import Group from "../models/Group.js";
++import Question from "../models/Question.js";
++import Flag from "../models/Flag.js";
++
++if (!process.env.MONGODB_URI) {
++  console.error("❌ MONGODB_URI is missing.");
++  process.exit(1);
++}
++await mongoose.connect(process.env.MONGODB_URI, { serverSelectionTimeoutMS: 8000 });
++const [categories, groups, questions, flags] = await Promise.all([
++  Category.find().lean(),
++  Group.find().lean(),
++  Question.find().lean(),
++  Flag.find().lean(),
++]);
++const dir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../backups");
++await fs.mkdir(dir, { recursive: true });
++const file = path.join(dir, `backup-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.json`);
++await fs.writeFile(file, JSON.stringify({ categories, groups, questions, flags }));
++console.log(`✅ ${categories.length} categories, ${groups.length} groups, ${questions.length} questions, ${flags.length} flags -> ${file}`);
++await mongoose.disconnect();
+diff --git a/server/scripts/migrate-v2.js b/server/scripts/migrate-v2.js
+new file mode 100644
+index 0000000..6ba2e29
+--- /dev/null
++++ b/server/scripts/migrate-v2.js
+@@ -0,0 +1,35 @@
++// One-time migration for an already-seeded database:
++//   1) creates the Groups from src/data/groups.js and links every category to its group
++//   2) turns the "yesno" category into "secret" mode (word shown on the player's phone)
++// Safe to run again: it never overwrites a group/mode you changed later in the admin page.
++//
++//   npm run migrate:v2
++import "dotenv/config";
++import mongoose from "mongoose";
++import Category from "../models/Category.js";
++import Group from "../models/Group.js";
++import { GROUPS } from "../../src/data/groups.js";
++
++if (!process.env.MONGODB_URI) {
++  console.error("❌ MONGODB_URI is missing. Copy server/.env.example to server/.env first.");
++  process.exit(1);
++}
++await mongoose.connect(process.env.MONGODB_URI, { serverSelectionTimeoutMS: 8000 });
++await Promise.all([Category.init(), Group.init()]);
++
++for (const [i, g] of GROUPS.entries()) {
++  const key = `g${i + 1}`;
++  await Group.updateOne({ key }, { $setOnInsert: { name: g.name, icon: g.icon, order: i } }, { upsert: true });
++  // groupKey: null matches "missing" too, so categories you already moved are left alone
++  const r = await Category.updateMany({ key: { $in: g.ids }, groupKey: null }, { $set: { groupKey: key } });
++  console.log(`${g.icon} ${g.name}: ${r.modifiedCount} categories linked`);
++}
++
++const m = await Category.updateOne({ key: "yesno", mode: { $exists: false } }, { $set: { mode: "secret" } });
++console.log(m.modifiedCount ? "🙈 yesno -> secret mode" : "ℹ️  yesno mode unchanged");
++
++const loose = await Category.countDocuments({ groupKey: null });
++if (loose) console.log(`ℹ️  ${loose} categories have no group (they show under "أخرى")`);
++
++await mongoose.disconnect();
++console.log("✅ Done");
+diff --git a/server/scripts/seed-flags.js b/server/scripts/seed-flags.js
+new file mode 100644
+index 0000000..a3c294b
+--- /dev/null
++++ b/server/scripts/seed-flags.js
+@@ -0,0 +1,58 @@
++// Copies public/flags/*.svg into MongoDB so flags are served by the API.
++//
++//   npm run seed:flags            -> adds flags that are missing (never overwrites)
++//   npm run seed:flags -- --force -> overwrites existing ones with the files
++//
++// After it finishes you can delete the public/flags folder.
++import "dotenv/config";
++import fs from "node:fs/promises";
++import path from "node:path";
++import { fileURLToPath } from "node:url";
++import mongoose from "mongoose";
++import Flag, { FLAG_CODE } from "../models/Flag.js";
++
++const FORCE = process.argv.includes("--force");
++const dir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../public/flags");
++
++if (!process.env.MONGODB_URI) {
++  console.error("❌ MONGODB_URI is missing. Copy server/.env.example to server/.env first.");
++  process.exit(1);
++}
++
++let files;
++try {
++  files = (await fs.readdir(dir)).filter((f) => f.toLowerCase().endsWith(".svg"));
++} catch {
++  console.error(`❌ Can't read ${dir} — nothing to import.`);
++  process.exit(1);
++}
++
++const rows = [];
++for (const f of files) {
++  const code = f.slice(0, -4).toLowerCase();
++  const svg = (await fs.readFile(path.join(dir, f), "utf8")).trim();
++  if (!FLAG_CODE.test(code) || !svg || svg.length > 1_000_000) {
++    console.warn(`⚠️  skipped ${f}`);
++    continue;
++  }
++  rows.push({ code, svg });
++}
++
++await mongoose.connect(process.env.MONGODB_URI, { serverSelectionTimeoutMS: 8000 });
++await Flag.init();
++
++const existing = new Set((await Flag.find({}, { code: 1, _id: 0 }).lean()).map((f) => f.code));
++const fresh = rows.filter((r) => !existing.has(r.code));
++for (let i = 0; i < fresh.length; i += 20) await Flag.insertMany(fresh.slice(i, i + 20)); // small batches: ~1 MB total
++
++let replaced = 0;
++if (FORCE) {
++  for (const r of rows.filter((r) => existing.has(r.code))) {
++    await Flag.updateOne({ code: r.code }, { $set: { svg: r.svg } });
++    replaced++;
++  }
++}
++
++console.log(`✅ Flags: ${fresh.length} added, ${rows.length - fresh.length - replaced} already existed${FORCE ? `, ${replaced} overwritten` : ""}`);
++console.log(`📊 Database now has ${await Flag.countDocuments()} flags`);
++await mongoose.disconnect();
+diff --git a/src/Admin.jsx b/src/Admin.jsx
+new file mode 100644
+index 0000000..f029c2c
+--- /dev/null
++++ b/src/Admin.jsx
+@@ -0,0 +1,604 @@
++import { useCallback, useEffect, useRef, useState } from "react";
++import { api, flagUrl, getAdminKey, setAdminKey } from "./api.js";
++import { LEVELS } from "./constants.js";
++
++const POINTS = LEVELS.map((l) => l.points);
++const MODE_LABEL = { normal: "عادي", secret: "سرّي (QR)" };
++
++export default function Admin() {
++  const [auth, setAuth] = useState("checking"); // checking | need-key | ok | error
++  const [keyInput, setKeyInput] = useState("");
++  const [tab, setTab] = useState("questions");
++  const [cats, setCats] = useState([]);
++  const [groups, setGroups] = useState([]);
++  const [flags, setFlags] = useState([]);
++  const [toast, setToast] = useState(null);
++  const timer = useRef(null);
++
++  const say = useCallback((text, bad = false) => {
++    setToast({ text, bad });
++    clearTimeout(timer.current);
++    timer.current = setTimeout(() => setToast(null), 3500);
++  }, []);
++
++  const reload = useCallback(async () => {
++    const [c, g, f] = await Promise.all([api.categories(), api.groups(), api.flags()]);
++    setCats(c);
++    setGroups(g);
++    setFlags(f);
++  }, []);
++
++  const check = useCallback(async () => {
++    try {
++      await api.adminCheck();
++      await reload();
++      setAuth("ok");
++    } catch (e) {
++      if (e.status === 401) {
++        setAuth("need-key");
++        if (getAdminKey()) say("المفتاح غير صحيح", true);
++      } else {
++        setAuth("error");
++        say(e.message, true);
++      }
++    }
++  }, [reload, say]);
++
++  useEffect(() => {
++    check();
++  }, [check]);
++
++  const submitKey = (e) => {
++    e.preventDefault();
++    setAdminKey(keyInput.trim());
++    setAuth("checking");
++    check();
++  };
++
++  const header = (
++    <>
++      <h1>⚙️ إدارة اللعبة</h1>
++      <p className="hint">
++        <a href="#/">← العودة للعبة</a>
++      </p>
++    </>
++  );
++
++  if (auth === "checking")
++    return (
++      <div className="wrap center admin">
++        {header}
++        <p className="hint">جاري التحقق…</p>
++      </div>
++    );
++
++  if (auth === "need-key" || auth === "error")
++    return (
++      <div className="wrap center admin">
++        {header}
++        {auth === "need-key" ? (
++          <form className="row" onSubmit={submitKey}>
++            <input
++              type="password"
++              placeholder="مفتاح الإدارة (ADMIN_KEY)"
++              value={keyInput}
++              onChange={(e) => setKeyInput(e.target.value)}
++              autoFocus
++            />
++            <button className="btn" type="submit">
++              دخول
++            </button>
++          </form>
++        ) : (
++          <button className="btn" onClick={() => { setAuth("checking"); check(); }}>
++            إعادة المحاولة
++          </button>
++        )}
++        {toast && <div className={"toast" + (toast.bad ? " bad" : "")}>{toast.text}</div>}
++      </div>
++    );
++
++  const tabs = [
++    ["questions", "الأسئلة"],
++    ["categories", "الفئات"],
++    ["groups", "المجموعات"],
++    ["flags", "الأعلام"],
++  ];
++
++  return (
++    <div className="wrap admin">
++      {header}
++      <div className="tabs">
++        {tabs.map(([id, label]) => (
++          <button key={id} className={"btn" + (tab === id ? "" : " alt")} onClick={() => setTab(id)}>
++            {label}
++          </button>
++        ))}
++        {getAdminKey() && (
++          <button
++            className="btn alt"
++            onClick={() => {
++              setAdminKey("");
++              setAuth("need-key");
++            }}
++          >
++            خروج
++          </button>
++        )}
++      </div>
++
++      <datalist id="flag-codes">
++        {flags.map((f) => (
++          <option key={f} value={f} />
++        ))}
++      </datalist>
++
++      {tab === "questions" && <QuestionsTab cats={cats} say={say} onChanged={reload} />}
++      {tab === "categories" && <CategoriesTab cats={cats} groups={groups} say={say} reload={reload} />}
++      {tab === "groups" && <GroupsTab cats={cats} groups={groups} say={say} reload={reload} />}
++      {tab === "flags" && <FlagsTab flags={flags} say={say} reload={reload} />}
++
++      {toast && <div className={"toast" + (toast.bad ? " bad" : "")}>{toast.text}</div>}
++    </div>
++  );
++}
++
++/* ------------------------------ Questions ------------------------------ */
++
++function QuestionsTab({ cats, say, onChanged }) {
++  const [f, setF] = useState({ cat: "", points: "", search: "" });
++  const [applied, setApplied] = useState(f);
++  const [page, setPage] = useState(1);
++  const [data, setData] = useState({ items: [], total: 0, pages: 1 });
++  const [loading, setLoading] = useState(false);
++
++  const load = useCallback(async () => {
++    setLoading(true);
++    try {
++      setData(await api.adminQuestions({ ...applied, page }));
++    } catch (e) {
++      say(e.message, true);
++    } finally {
++      setLoading(false);
++    }
++  }, [applied, page, say]);
++  useEffect(() => {
++    load();
++  }, [load]);
++
++  const refresh = async () => {
++    await load();
++    onChanged(); // category counters
++  };
++  const pickFilter = (patch) => {
++    const n = { ...f, ...patch };
++    setF(n);
++    setApplied(n);
++    setPage(1);
++  };
++  const submitSearch = (e) => {
++    e.preventDefault();
++    setApplied(f);
++    setPage(1);
++  };
++
++  return (
++    <>
++      <AddQuestion cats={cats} defaultCat={f.cat} say={say} onAdded={refresh} />
++
++      <h3>تعديل الأسئلة</h3>
++      <form className="row filters" onSubmit={submitSearch}>
++        <select value={f.cat} onChange={(e) => pickFilter({ cat: e.target.value })}>
++          <option value="">كل الفئات</option>
++          {cats.map((c) => (
++            <option key={c.id} value={c.id}>
++              {c.icon} {c.name}
++            </option>
++          ))}
++        </select>
++        <select value={f.points} onChange={(e) => pickFilter({ points: e.target.value })}>
++          <option value="">كل المستويات</option>
++          {POINTS.map((p) => (
++            <option key={p} value={p}>
++              {p}
++            </option>
++          ))}
++        </select>
++        <input
++          type="search"
++          placeholder="بحث في السؤال/الإجابة…"
++          value={f.search}
++          onChange={(e) => setF({ ...f, search: e.target.value })}
++        />
++        <button className="btn" type="submit">
++          بحث
++        </button>
++      </form>
++
++      <p className="hint">
++        {loading ? "…" : `${data.total} سؤال`} — صفحة {data.page || page} من {data.pages}
++      </p>
++      {data.items.map((r) => (
++        <QuestionRow key={r._id} r={r} cats={cats} say={say} refresh={refresh} />
++      ))}
++      {!loading && !data.items.length && <p className="hint">لا توجد أسئلة</p>}
++
++      <div className="row">
++        <button className="btn alt" disabled={page <= 1} onClick={() => setPage(page - 1)}>
++          السابق
++        </button>
++        <button className="btn alt" disabled={page >= data.pages} onClick={() => setPage(page + 1)}>
++          التالي
++        </button>
++      </div>
++    </>
++  );
++}
++
++function AddQuestion({ cats, defaultCat, say, onAdded }) {
++  const [d, setD] = useState({ categoryId: "", points: 200, q: "", a: "", img: "" });
++  const cat = d.categoryId || defaultCat || cats[0]?.id || "";
++  const set = (k) => (e) => setD({ ...d, [k]: e.target.value });
++
++  const submit = async (e) => {
++    e.preventDefault();
++    try {
++      await api.addQuestion({ ...d, categoryId: cat, points: Number(d.points) });
++      say("تمت إضافة السؤال ✓");
++      setD({ ...d, categoryId: cat, q: "", a: "", img: "" });
++      onAdded();
++    } catch (err) {
++      say(err.message, true);
++    }
++  };
++
++  return (
++    <details className="addbox">
++      <summary>➕ إضافة سؤال جديد</summary>
++      <form className="arow" onSubmit={submit}>
++        <textarea rows={2} maxLength={600} placeholder="السؤال" value={d.q} onChange={set("q")} />
++        <input maxLength={300} placeholder="الإجابة" value={d.a} onChange={set("a")} />
++        <div className="arow-side">
++          <select value={cat} onChange={set("categoryId")}>
++            {cats.map((c) => (
++              <option key={c.id} value={c.id}>
++                {c.icon} {c.name}
++              </option>
++            ))}
++          </select>
++          <select value={d.points} onChange={set("points")}>
++            {POINTS.map((p) => (
++              <option key={p} value={p}>
++                {p}
++              </option>
++            ))}
++          </select>
++          <input list="flag-codes" placeholder="رمز العلم (اختياري)" value={d.img} onChange={set("img")} />
++          <button className="btn" type="submit">
++            إضافة
++          </button>
++        </div>
++      </form>
++    </details>
++  );
++}
++
++function QuestionRow({ r, cats, say, refresh }) {
++  const init = { q: r.q, a: r.a, points: r.points, categoryKey: r.categoryKey, img: r.img || "" };
++  const [d, setD] = useState(init);
++  useEffect(() => {
++    setD({ q: r.q, a: r.a, points: r.points, categoryKey: r.categoryKey, img: r.img || "" });
++  }, [r]);
++
++  const dirty = Object.keys(init).some((k) => d[k] !== init[k]);
++  const set = (k) => (e) => setD({ ...d, [k]: k === "points" ? Number(e.target.value) : e.target.value });
++
++  const save = async () => {
++    try {
++      await api.updateQuestion(r._id, d);
++      say("تم الحفظ ✓");
++      await refresh();
++    } catch (e) {
++      say(e.message, true);
++    }
++  };
++  const del = async () => {
++    if (!window.confirm("حذف هذا السؤال نهائياً؟")) return;
++    try {
++      await api.deleteQuestion(r._id);
++      say("تم الحذف");
++      await refresh();
++    } catch (e) {
++      say(e.message, true);
++    }
++  };
++
++  return (
++    <div className={"arow" + (dirty ? " dirty" : "")}>
++      <textarea rows={2} maxLength={600} value={d.q} onChange={set("q")} />
++      <input maxLength={300} value={d.a} onChange={set("a")} />
++      <div className="arow-side">
++        <select value={d.points} onChange={set("points")} title="المستوى">
++          {POINTS.map((p) => (
++            <option key={p} value={p}>
++              {p}
++            </option>
++          ))}
++        </select>
++        <select value={d.categoryKey} onChange={set("categoryKey")} title="الفئة">
++          {cats.map((c) => (
++            <option key={c.id} value={c.id}>
++              {c.icon} {c.name}
++            </option>
++          ))}
++        </select>
++        <input list="flag-codes" placeholder="علم" value={d.img} onChange={set("img")} />
++        <button className="btn" disabled={!dirty} onClick={save}>
++          حفظ
++        </button>
++        <button className="btn alt danger" onClick={del}>
++          حذف
++        </button>
++      </div>
++    </div>
++  );
++}
++
++/* ------------------------------ Categories ------------------------------ */
++
++function CategoriesTab({ cats, groups, say, reload }) {
++  const [d, setD] = useState({ name: "", icon: "", groupKey: "", mode: "normal" });
++  const set = (k) => (e) => setD({ ...d, [k]: e.target.value });
++
++  const add = async (e) => {
++    e.preventDefault();
++    try {
++      await api.addCategory({ ...d, groupKey: d.groupKey || null });
++      say("تمت إضافة الفئة ✓");
++      setD({ name: "", icon: "", groupKey: d.groupKey, mode: "normal" });
++      await reload();
++    } catch (err) {
++      say(err.message, true);
++    }
++  };
++
++  return (
++    <>
++      <details className="addbox">
++        <summary>➕ إضافة فئة جديدة</summary>
++        <form className="row" onSubmit={add}>
++          <input className="icon" maxLength={8} placeholder="🙂" value={d.icon} onChange={set("icon")} />
++          <input placeholder="اسم الفئة" maxLength={60} value={d.name} onChange={set("name")} />
++          <GroupSelect groups={groups} value={d.groupKey} onChange={set("groupKey")} />
++          <ModeSelect value={d.mode} onChange={set("mode")} />
++          <button className="btn" type="submit">
++            إضافة
++          </button>
++        </form>
++      </details>
++
++      <h3>تعديل الفئات ({cats.length})</h3>
++      <p className="hint">
++        غيّر المجموعة من القائمة ثم احفظ. نمط «سرّي» = الكلمة تظهر على جوال اللاعب فقط (للفئة أي / لا).
++      </p>
++      {cats.map((c) => (
++        <CategoryRow key={c.id} c={c} groups={groups} say={say} reload={reload} />
++      ))}
++    </>
++  );
++}
++
++function GroupSelect({ groups, value, onChange }) {
++  return (
++    <select value={value || ""} onChange={onChange} title="المجموعة">
++      <option value="">📦 أخرى (بدون مجموعة)</option>
++      {groups.map((g) => (
++        <option key={g.id} value={g.id}>
++          {g.icon} {g.name}
++        </option>
++      ))}
++    </select>
++  );
++}
++
++function ModeSelect({ value, onChange }) {
++  return (
++    <select value={value} onChange={onChange} title="النمط">
++      {Object.entries(MODE_LABEL).map(([k, v]) => (
++        <option key={k} value={k}>
++          {v}
++        </option>
++      ))}
++    </select>
++  );
++}
++
++function CategoryRow({ c, groups, say, reload }) {
++  const init = { name: c.name, icon: c.icon, groupKey: c.groupKey || "", mode: c.mode };
++  const [d, setD] = useState(init);
++  useEffect(() => {
++    setD({ name: c.name, icon: c.icon, groupKey: c.groupKey || "", mode: c.mode });
++  }, [c]);
++  const dirty = Object.keys(init).some((k) => d[k] !== init[k]);
++  const set = (k) => (e) => setD({ ...d, [k]: e.target.value });
++
++  const save = async () => {
++    try {
++      await api.updateCategory(c.id, { ...d, groupKey: d.groupKey || null });
++      say("تم الحفظ ✓");
++      await reload();
++    } catch (e) {
++      say(e.message, true);
++    }
++  };
++  const del = async () => {
++    if (!window.confirm(`حذف الفئة «${c.name}»؟`)) return;
++    try {
++      await api.deleteCategory(c.id);
++    } catch (e) {
++      if (e.status === 409) {
++        if (!window.confirm(`${e.message}. سيتم حذف الفئة وكل أسئلتها نهائياً. متأكد؟`)) return;
++        try {
++          await api.deleteCategory(c.id, true);
++        } catch (e2) {
++          return say(e2.message, true);
++        }
++      } else return say(e.message, true);
++    }
++    say("تم الحذف");
++    await reload();
++  };
++
++  return (
++    <div className={"arow cat-row" + (dirty ? " dirty" : "")}>
++      <div className="arow-side">
++        <input className="icon" maxLength={8} value={d.icon} onChange={set("icon")} />
++        <input value={d.name} maxLength={60} onChange={set("name")} />
++      </div>
++      <div className="arow-side">
++        <GroupSelect groups={groups} value={d.groupKey} onChange={set("groupKey")} />
++        <ModeSelect value={d.mode} onChange={set("mode")} />
++        <span className="hint small">
++          {c.counts[200]} · {c.counts[400]} · {c.counts[600]}
++        </span>
++        <button className="btn" disabled={!dirty} onClick={save}>
++          حفظ
++        </button>
++        <button className="btn alt danger" onClick={del}>
++          حذف
++        </button>
++      </div>
++    </div>
++  );
++}
++
++/* ------------------------------- Groups -------------------------------- */
++
++function GroupsTab({ cats, groups, say, reload }) {
++  const [d, setD] = useState({ name: "", icon: "" });
++  const add = async (e) => {
++    e.preventDefault();
++    try {
++      await api.addGroup(d);
++      say("تمت إضافة المجموعة ✓");
++      setD({ name: "", icon: "" });
++      await reload();
++    } catch (err) {
++      say(err.message, true);
++    }
++  };
++  return (
++    <>
++      <form className="row" onSubmit={add}>
++        <input className="icon" maxLength={8} placeholder="📦" value={d.icon} onChange={(e) => setD({ ...d, icon: e.target.value })} />
++        <input placeholder="اسم المجموعة" maxLength={60} value={d.name} onChange={(e) => setD({ ...d, name: e.target.value })} />
++        <button className="btn" type="submit">
++          ➕ إضافة مجموعة
++        </button>
++      </form>
++      {groups.map((g) => (
++        <GroupRow key={g.id} g={g} n={cats.filter((c) => c.groupKey === g.id).length} say={say} reload={reload} />
++      ))}
++    </>
++  );
++}
++
++function GroupRow({ g, n, say, reload }) {
++  const [d, setD] = useState({ name: g.name, icon: g.icon });
++  useEffect(() => setD({ name: g.name, icon: g.icon }), [g]);
++  const dirty = d.name !== g.name || d.icon !== g.icon;
++
++  const save = async () => {
++    try {
++      await api.updateGroup(g.id, d);
++      say("تم الحفظ ✓");
++      await reload();
++    } catch (e) {
++      say(e.message, true);
++    }
++  };
++  const del = async () => {
++    if (!window.confirm(`حذف المجموعة «${g.name}»؟ فئاتها (${n}) ستنتقل إلى «أخرى».`)) return;
++    try {
++      await api.deleteGroup(g.id);
++      say("تم الحذف");
++      await reload();
++    } catch (e) {
++      say(e.message, true);
++    }
++  };
++
++  return (
++    <div className={"arow cat-row" + (dirty ? " dirty" : "")}>
++      <div className="arow-side">
++        <input className="icon" maxLength={8} value={d.icon} onChange={(e) => setD({ ...d, icon: e.target.value })} />
++        <input value={d.name} maxLength={60} onChange={(e) => setD({ ...d, name: e.target.value })} />
++      </div>
++      <div className="arow-side">
++        <span className="hint small">{n} فئة</span>
++        <button className="btn" disabled={!dirty} onClick={save}>
++          حفظ
++        </button>
++        <button className="btn alt danger" onClick={del}>
++          حذف
++        </button>
++      </div>
++    </div>
++  );
++}
++
++/* -------------------------------- Flags -------------------------------- */
++
++function FlagsTab({ flags, say, reload }) {
++  const [code, setCode] = useState("");
++  const [stamp, setStamp] = useState(0); // busts the browser cache after a replace
++
++  const upload = async (e) => {
++    const file = e.target.files?.[0];
++    e.target.value = "";
++    if (!file) return;
++    const c = (code.trim() || file.name.replace(/\.svg$/i, "")).toLowerCase();
++    try {
++      await api.putFlag(c, await file.text());
++      say(`تم حفظ العلم ${c} ✓`);
++      setCode("");
++      setStamp(Date.now());
++      await reload();
++    } catch (err) {
++      say(err.message, true);
++    }
++  };
++  const del = async (c) => {
++    if (!window.confirm(`حذف العلم ${c}؟`)) return;
++    try {
++      await api.deleteFlag(c);
++      await reload();
++    } catch (e) {
++      say(e.message, true);
++    }
++  };
++
++  return (
++    <>
++      <div className="row">
++        <input placeholder="رمز العلم (مثل sa) — اتركه فارغاً لاستخدام اسم الملف" value={code} onChange={(e) => setCode(e.target.value)} />
++        <label className="btn">
++          ⬆️ رفع ملف SVG
++          <input type="file" accept=".svg,image/svg+xml" hidden onChange={upload} />
++        </label>
++      </div>
++      <p className="hint">{flags.length} علم. اكتب الرمز في خانة «علم» عند السؤال ليظهر مع السؤال.</p>
++      <div className="flaggrid">
++        {flags.map((f) => (
++          <div key={f} className="flagcell">
++            <img src={`${flagUrl(f)}?v=${stamp}`} alt={f} loading="lazy" />
++            <span>{f}</span>
++            <button className="link" onClick={() => del(f)}>
++              حذف
++            </button>
++          </div>
++        ))}
++      </div>
++    </>
++  );
++}
+diff --git a/src/App.jsx b/src/App.jsx
+index 4f10e92..47cac20 100644
+--- a/src/App.jsx
++++ b/src/App.jsx
+@@ -1,132 +1,414 @@
+-import { useEffect, useMemo, useState } from "react";
+-import { CATEGORIES, LEVELS } from "./data/categories.js";
+-import { QUESTIONS } from "./data/questions.js";
+-import CategoryPicker from "./CategoryPicker.jsx";
+-
+-const pick = (cat, pts, used) => {
+-  const pool = QUESTIONS[cat]?.[pts] || [];
+-  if (!pool.length) return ["لا توجد أسئلة هنا بعد", "—"];
+-  const fresh = pool.filter((_, i) => !used.has(`${cat}-${pts}-${i}`));
+-  const src = fresh.length ? fresh : pool;
+-  const q = src[Math.floor(Math.random() * src.length)];
+-  used.add(`${cat}-${pts}-${pool.indexOf(q)}`);
+-  return q;
++import { useCallback, useEffect, useMemo, useRef, useState } from "react";
++import { api } from "./api.js";
++import { LEVELS } from "./constants.js";
++import { sound } from "./sound.js";
++import { store } from "./storage.js";
++import CategoryPicker, { isReady } from "./CategoryPicker.jsx";
++import QuestionModal from "./QuestionModal.jsx";
++
++const DEFAULT_NAMES = ["الفريق الأول", "الفريق الثاني", "الفريق الثالث", "الفريق الرابع"];
++const MAX_CATS = 6;
++const SAVE_KEY = "qg_game_v2"; // the running game (survives a page refresh)
++const USED_KEY = "qg_used_v2"; // ids of questions already asked (so they don't repeat between games)
++
++const isLocalUrl = (u) => {
++  try {
++    return /^(localhost|127\.|\[::1\])/.test(new URL(u).hostname);
++  } catch {
++    return false;
++  }
++};
++
++const shuffle = (arr) => {
++  const a = [...arr];
++  for (let i = a.length - 1; i > 0; i--) {
++    const j = Math.floor(Math.random() * (i + 1));
++    [a[i], a[j]] = [a[j], a[i]];
++  }
++  return a;
+ };
+ 
+ export default function App() {
+-  const [phase, setPhase] = useState("setup");
+-  const [names, setNames] = useState(["الفريق الأول", "الفريق الثاني"]);
++  const [phase, setPhase] = useState("loading"); // loading | error | setup | board | end
++  const [error, setError] = useState("");
++  const [retry, setRetry] = useState(0);
++  const [busy, setBusy] = useState(false);
++
++  const [config, setConfig] = useState(null);
++  const [categories, setCategories] = useState([]);
++  const [groups, setGroups] = useState([]);
++  const [questions, setQuestions] = useState({});
++
++  const [names, setNames] = useState(DEFAULT_NAMES.slice(0, 2));
+   const [chosen, setChosen] = useState([]);
+   const [scores, setScores] = useState([0, 0]);
+   const [turn, setTurn] = useState(0);
+   const [done, setDone] = useState(new Set());
+-  const [cur, setCur] = useState(null); // {cat, level, q, a, showAns, left}
+-  const used = useMemo(() => new Set(), []);
++  const [log, setLog] = useState([]); // [{key, team, pts, turnBefore}] -> used by "undo"
++  const [cur, setCur] = useState(null);
++  const [muted, setMuted] = useState(sound.isMuted());
++
++  const seq = useRef(0); // guards async work that finishes after the question was closed
++  const usedRef = useRef(null);
++  if (!usedRef.current) usedRef.current = new Set(store.get(USED_KEY, []));
++
++  const catMap = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
++
++  // ---------- load everything from the API (and resume a saved game) ----------
++  useEffect(() => {
++    let alive = true;
++    (async () => {
++      try {
++        setPhase("loading");
++        const [cfg, cats, grps] = await Promise.all([api.config(), api.categories(), api.groups()]);
++        if (!alive) return;
++        setConfig(cfg);
++        setCategories(cats);
++        setGroups(grps);
++
++        const s = store.get(SAVE_KEY);
++        const valid =
++          s &&
++          (s.phase === "board" || s.phase === "end") &&
++          Array.isArray(s.chosen) &&
++          s.chosen.length === MAX_CATS &&
++          s.chosen.every((id) => cats.some((c) => c.id === id)) &&
++          Array.isArray(s.names) &&
++          Array.isArray(s.scores) &&
++          s.names.length === s.scores.length;
+ 
++        if (valid) {
++          const qs = s.phase === "board" ? await api.questions(s.chosen) : {};
++          if (!alive) return;
++          setQuestions(qs);
++          setNames(s.names);
++          setChosen(s.chosen);
++          setScores(s.scores);
++          setTurn(s.turn || 0);
++          setDone(new Set(s.done || []));
++          setLog(s.log || []);
++          setPhase(s.phase);
++        } else {
++          store.del(SAVE_KEY);
++          setPhase("setup");
++        }
++      } catch (e) {
++        if (!alive) return;
++        setError(e.message);
++        setPhase("error");
++      }
++    })();
++    return () => {
++      alive = false;
++    };
++  }, [retry]);
++
++  // ---------- save the running game ----------
++  useEffect(() => {
++    if (phase !== "board" && phase !== "end") return;
++    store.set(SAVE_KEY, { phase, names, chosen, scores, turn, done: [...done], log });
++  }, [phase, names, chosen, scores, turn, done, log]);
++
++  // ---------- setup ----------
+   const toggle = (id) =>
+-    setChosen((c) =>
+-      c.includes(id)
+-        ? c.filter((x) => x !== id)
+-        : c.length < 6
+-          ? [...c, id]
+-          : c,
+-    );
++    setChosen((c) => (c.includes(id) ? c.filter((x) => x !== id) : c.length < MAX_CATS ? [...c, id] : c));
++
++  // random six, spread over as many different groups as possible
+   const randomSix = () => {
+-    const ids = CATEGORIES.map((c) => c.id);
+-    for (let i = ids.length - 1; i > 0; i--) {
+-      const j = Math.floor(Math.random() * (i + 1));
+-      [ids[i], ids[j]] = [ids[j], ids[i]];
++    const lists = new Map();
++    for (const c of shuffle(categories.filter(isReady))) {
++      const g = c.groupKey || "_other";
++      if (!lists.has(g)) lists.set(g, []);
++      lists.get(g).push(c.id);
+     }
+-    setChosen(ids.slice(0, 6));
++    const cols = shuffle([...lists.values()]);
++    const picks = [];
++    for (let round = 0; picks.length < MAX_CATS && cols.some((l) => l.length > round); round++)
++      for (const l of cols) if (l[round] && picks.length < MAX_CATS) picks.push(l[round]);
++    setChosen(picks);
+   };
+-  const start = () => {
+-    setNames((n) =>
+-      n.map((x, i) => x.trim() || ["الفريق الأول", "الفريق الثاني"][i]),
+-    );
+-    setScores([0, 0]);
++
++  const start = async () => {
++    setBusy(true);
++    setError("");
++    try {
++      const qs = await api.questions(chosen);
++      const finalNames = names.map((n, i) => n.trim() || DEFAULT_NAMES[i]);
++      setQuestions(qs);
++      setNames(finalNames);
++      setScores(finalNames.map(() => 0));
++      setDone(new Set());
++      setLog([]);
++      setTurn(0);
++      setCur(null);
++      setPhase("board");
++    } catch (e) {
++      setError(e.message);
++    } finally {
++      setBusy(false);
++    }
++  };
++
++  const resetUsed = () => {
++    usedRef.current = new Set();
++    store.del(USED_KEY);
++    setError("");
++  };
++
++  const newGame = () => {
++    store.del(SAVE_KEY);
++    setChosen([]);
++    setCur(null);
+     setDone(new Set());
++    setLog([]);
+     setTurn(0);
+-    setPhase("board");
++    setScores(names.map(() => 0));
++    setPhase("setup");
++    api.categories().then(setCategories).catch(() => {}); // pick up edits made in the admin page
+   };
+ 
+-  useEffect(() => {
+-    if (!cur || cur.showAns || cur.left <= 0) return;
+-    if (cur.cat === "yesno" && !cur.started) return;
+-    const t = setTimeout(
+-      () => setCur((c) => ({ ...c, left: c.left - 1 })),
+-      1000,
+-    );
+-    return () => clearTimeout(t);
+-  }, [cur]);
++  // ---------- playing ----------
++  const pick = (cat, pts) => {
++    const pool = questions[cat]?.[pts] || [];
++    if (!pool.length) return null;
++    const used = usedRef.current;
++    let fresh = pool.filter((x) => !used.has(x.id));
++    if (!fresh.length) {
++      pool.forEach((x) => used.delete(x.id)); // everything was asked: start this pool over
++      fresh = pool;
++    }
++    const item = fresh[Math.floor(Math.random() * fresh.length)];
++    used.add(item.id);
++    store.set(USED_KEY, [...used].slice(-5000));
++    return item;
++  };
+ 
+-  const open = (cat, level) => {
+-    const [q, a, img] = pick(cat, level.points, used);
+-    setCur({ cat, level, q, a, img, showAns: false, left: level.seconds });
++  const closeCur = useCallback(() => {
++    seq.current++;
++    setCur(null);
++  }, []);
++
++  const open = async (catId, level) => {
++    const item = pick(catId, level.points) || { id: null, q: "لا توجد أسئلة هنا بعد", a: "—" };
++    const mine = ++seq.current;
++    const base = { cat: catId, level, id: item.id, left: level.seconds, showAns: false, paused: false };
++
++    if (!item.secret) {
++      setCur({ ...base, q: item.q, a: item.a, img: item.img, started: true });
++      return;
++    }
++    // secret word (yes/no): show a QR code, the word only appears on the player's phone
++    setCur({ ...base, secret: true, started: false, token: null, error: "" });
++    try {
++      const { token } = await api.createReveal(item.id);
++      if (seq.current === mine) setCur((c) => c && { ...c, token });
++    } catch (e) {
++      if (seq.current === mine) setCur((c) => c && { ...c, error: e.message });
++    }
+   };
++
++  const reveal = async () => {
++    if (!cur) return;
++    if (cur.secret && cur.a === undefined) {
++      const mine = seq.current;
++      try {
++        const r = await api.revealAnswer(cur.token);
++        if (seq.current === mine) setCur((c) => c && { ...c, q: r.q, a: r.a, img: r.img, showAns: true });
++      } catch (e) {
++        if (seq.current === mine) setCur((c) => c && { ...c, error: e.message });
++      }
++      return;
++    }
++    setCur((c) => c && { ...c, showAns: true });
++  };
++
++  const togglePause = () => setCur((c) => (c && c.started && !c.showAns ? { ...c, paused: !c.paused } : c));
++  const addTime = () => setCur((c) => (c && !c.showAns ? { ...c, left: c.left + 10 } : c));
++
+   const award = (team) => {
+-    if (team !== null)
+-      setScores((s) =>
+-        s.map((v, i) => (i === team ? v + cur.level.points : v)),
+-      );
+-    const nd = new Set(done).add(`${cur.cat}-${cur.level.points}`);
++    if (!cur) return;
++    const key = `${cur.cat}-${cur.level.points}`;
++    if (team !== null) setScores((s) => s.map((v, i) => (i === team ? v + cur.level.points : v)));
++    setLog((l) => [...l, { key, team, pts: cur.level.points, turnBefore: turn }]);
++    const nd = new Set(done).add(key);
+     setDone(nd);
+-    setCur(null);
+-    setTurn((t) => 1 - t);
+-    if (nd.size === chosen.length * 3) setPhase("end");
++    closeCur();
++    setTurn((t) => (t + 1) % names.length);
++    if (nd.size >= chosen.length * LEVELS.length) setPhase("end");
++  };
++
++  const undo = () => {
++    const last = log[log.length - 1];
++    if (!last) return;
++    setLog((l) => l.slice(0, -1));
++    setDone((d) => {
++      const n = new Set(d);
++      n.delete(last.key);
++      return n;
++    });
++    if (last.team !== null) setScores((s) => s.map((v, i) => (i === last.team ? v - last.pts : v)));
++    setTurn(last.turnBefore);
++    setPhase("board");
++    // the "end" screen doesn't keep questions in memory when it was restored after a refresh
++    if (!Object.keys(questions).length) api.questions(chosen).then(setQuestions).catch(() => {});
++  };
++
++  const adjust = (i, delta) => setScores((s) => s.map((v, j) => (j === i ? v + delta : v)));
++  const endGame = () => {
++    if (window.confirm("إنهاء اللعبة الآن؟")) {
++      closeCur();
++      setPhase("end");
++    }
++  };
++  const fullscreen = () => {
++    if (document.fullscreenElement) document.exitFullscreen?.();
++    else document.documentElement.requestFullscreen?.();
++  };
++  const toggleMute = () => {
++    sound.setMuted(!muted);
++    setMuted(!muted);
+   };
+ 
++  // ---------- timer ----------
++  const ticking = !!cur && cur.started && !cur.paused && !cur.showAns && cur.left > 0;
++  useEffect(() => {
++    if (!ticking) return;
++    const t = setInterval(() => setCur((c) => (c ? { ...c, left: Math.max(0, c.left - 1) } : c)), 1000);
++    return () => clearInterval(t);
++  }, [ticking]);
++
++  const left = cur?.left;
++  const timing = !!cur && cur.started && !cur.showAns;
++  useEffect(() => {
++    if (!timing) return;
++    if (left === 0) sound.end();
++    else if (left <= 5) sound.tick();
++  }, [left, timing]);
++
++  // ---------- secret word: wait until the phone has opened it ----------
++  const token = cur?.token;
++  const watching = !!token && !cur.started && !cur.showAns;
++  useEffect(() => {
++    if (!watching) return;
++    let stop = false;
++    const t = setInterval(async () => {
++      try {
++        const s = await api.revealStatus(token);
++        if (!stop && s.viewed) setCur((c) => (c && c.token === token ? { ...c, started: true } : c));
++      } catch {
++        /* keep trying */
++      }
++    }, 1500);
++    return () => {
++      stop = true;
++      clearInterval(t);
++    };
++  }, [watching, token]);
++
++  // ---------- screens ----------
++  if (phase === "loading")
++    return (
++      <div className="wrap center">
++        <h1>🏆 تحدي الفرق</h1>
++        <p className="hint">جاري التحميل…</p>
++      </div>
++    );
++
++  if (phase === "error")
++    return (
++      <div className="wrap center">
++        <h1>🏆 تحدي الفرق</h1>
++        <div className="err">{error}</div>
++        <p className="hint">تأكد أن الخادم يعمل (npm run dev داخل مجلد server)</p>
++        <button className="btn" onClick={() => setRetry((n) => n + 1)}>
++          إعادة المحاولة
++        </button>
++      </div>
++    );
++
+   if (phase === "setup")
+     return (
+       <div className="wrap">
+         <h1>🏆 تحدي الفرق</h1>
++        {error && <div className="err">{error}</div>}
+         <div className="teams">
+           {names.map((n, i) => (
+-            <input
+-              key={i}
+-              value={n}
+-              onChange={(e) =>
+-                setNames(names.map((x, j) => (j === i ? e.target.value : x)))
+-              }
+-            />
++            <div key={i} className="tname">
++              <input
++                value={n}
++                maxLength={30}
++                placeholder={DEFAULT_NAMES[i]}
++                onChange={(e) => setNames(names.map((x, j) => (j === i ? e.target.value : x)))}
++              />
++              {names.length > 2 && i === names.length - 1 && (
++                <button className="btn alt sm" title="حذف الفريق" onClick={() => setNames(names.slice(0, -1))}>
++                  ✕
++                </button>
++              )}
++            </div>
+           ))}
++          {names.length < 4 && (
++            <button className="btn alt sm" onClick={() => setNames([...names, DEFAULT_NAMES[names.length]])}>
++              ＋ فريق
++            </button>
++          )}
+         </div>
+-        <p className="hint">اختر 6 فئات ({chosen.length}/6)</p>
+-        <CategoryPicker chosen={chosen} toggle={toggle} />
++        <p className="hint">
++          اختر {MAX_CATS} فئات ({chosen.length}/{MAX_CATS})
++        </p>
++        <CategoryPicker categories={categories} groups={groups} chosen={chosen} toggle={toggle} />
+         <div className="row">
+           <button className="btn alt" onClick={randomSix}>
+             اختيار عشوائي
+           </button>
+-          <button
+-            className="btn"
+-            disabled={chosen.length !== 6}
+-            onClick={start}
+-          >
+-            ابدأ اللعبة
++          <button className="btn alt" disabled={!chosen.length} onClick={() => setChosen([])}>
++            مسح الاختيار
++          </button>
++          <button className="btn" disabled={chosen.length !== MAX_CATS || busy} onClick={start}>
++            {busy ? "جاري التحميل…" : "ابدأ اللعبة"}
+           </button>
+         </div>
++        <p className="hint small">
++          <a href="#/admin">⚙️ إدارة الأسئلة والفئات</a> ·{" "}
++          <button className="link" onClick={resetUsed}>
++            إعادة ضبط الأسئلة المستخدمة
++          </button>
++        </p>
+       </div>
+     );
+ 
+   if (phase === "end") {
+-    const w =
+-      scores[0] === scores[1]
+-        ? "تعادل!"
+-        : `الفائز: ${names[scores[0] > scores[1] ? 0 : 1]}`;
++    const max = Math.max(...scores);
++    const winners = names.filter((_, i) => scores[i] === max);
++    const title = winners.length > 1 ? "تعادل!" : `الفائز: ${winners[0]}`;
++    const ranking = names.map((n, i) => ({ n, s: scores[i] })).sort((a, b) => b.s - a.s);
+     return (
+       <div className="wrap center">
+-        <h1>{w}</h1>
+-        {names.map((n, i) => (
++        <h1>🏆 {title}</h1>
++        {ranking.map((r, i) => (
+           <p key={i} className="big">
+-            {n}: {scores[i]}
++            {r.n}: {r.s}
+           </p>
+         ))}
+-        <button className="btn" onClick={() => setPhase("setup")}>
+-          لعبة جديدة
+-        </button>
++        <div className="row">
++          <button className="btn" onClick={newGame}>
++            لعبة جديدة
++          </button>
++          {log.length > 0 && (
++            <button className="btn alt" onClick={undo}>
++              ↩ تراجع عن آخر سؤال
++            </button>
++          )}
++        </div>
+       </div>
+     );
+   }
+ 
++  // ---------- board ----------
++  const qrRoot = (config?.publicUrl || window.location.origin) + import.meta.env.BASE_URL;
++  const qrUrl = cur?.token ? `${qrRoot}#/w/${cur.token}` : null;
++  const qrIsLocal = isLocalUrl(qrRoot);
++
+   return (
+     <div className="wrap">
+       <div className="score">
+@@ -134,27 +416,31 @@ export default function App() {
+           <div key={i} className={"team" + (turn === i ? " turn" : "")}>
+             <b>{n}</b>
+             <span>{scores[i]}</span>
++            <div className="adj">
++              <button title="خصم 100" onClick={() => adjust(i, -100)}>
++                −
++              </button>
++              <button title="إضافة 100" onClick={() => adjust(i, 100)}>
++                +
++              </button>
++            </div>
+           </div>
+         ))}
+       </div>
+       <p className="hint">الدور على: {names[turn]}</p>
++
+       <div className="board">
+         {chosen.map((id) => {
+-          const c = CATEGORIES.find((x) => x.id === id);
++          const c = catMap.get(id);
+           return (
+             <div key={id} className="col">
+               <div className="head">
+-                {c.icon} {c.name}
++                {c?.icon} {c?.name}
+               </div>
+               {LEVELS.map((l) => {
+                 const d = done.has(`${id}-${l.points}`);
+                 return (
+-                  <button
+-                    key={l.points}
+-                    className="tile"
+-                    disabled={d}
+-                    onClick={() => open(id, l)}
+-                  >
++                  <button key={l.points} className="tile" disabled={d} onClick={() => open(id, l)}>
+                     {d ? "" : l.points}
+                   </button>
+                 );
+@@ -163,70 +449,35 @@ export default function App() {
+           );
+         })}
+       </div>
+-      <button className="btn alt" onClick={() => setPhase("end")}>
+-        إنهاء اللعبة
+-      </button>
++
++      <div className="row">
++        <button className="btn alt" disabled={!log.length} onClick={undo}>
++          ↩ تراجع
++        </button>
++        <button className="btn alt" onClick={toggleMute} title="الصوت">
++          {muted ? "🔇" : "🔊"}
++        </button>
++        <button className="btn alt" onClick={fullscreen} title="ملء الشاشة">
++          ⛶
++        </button>
++        <button className="btn alt" onClick={endGame}>
++          إنهاء اللعبة
++        </button>
++      </div>
+ 
+       {cur && (
+-        <div className="modal">
+-          <div className="card">
+-            <div className="meta">
+-              {CATEGORIES.find((x) => x.id === cur.cat).name} —{" "}
+-              {cur.level.points} نقطة
+-            </div>
+-            <div className={"timer" + (cur.left <= 5 ? " low" : "")}>
+-              {cur.left}
+-            </div>
+-            {cur.cat === "yesno" && !cur.showAns ? (
+-              <>
+-                <h2>{cur.showWord ? cur.q : "🙈 الكلمة مخفية"}</h2>
+-                <div className="row">
+-                  <button
+-                    className="btn alt"
+-                    onClick={() =>
+-                      setCur({ ...cur, showWord: !cur.showWord, started: true })
+-                    }
+-                  >
+-                    {cur.showWord ? "إخفاء الكلمة" : "👁️ أظهر الكلمة"}
+-                  </button>
+-                </div>
+-              </>
+-            ) : (
+-              <h2>{cur.q}</h2>
+-            )}
+-            {cur.img && (
+-              <img
+-                className="flag"
+-                src={`${import.meta.env.BASE_URL}flags/${cur.img}.svg`}
+-                alt=""
+-              />
+-            )}
+-            {!cur.showAns ? (
+-              <button
+-                className="btn"
+-                onClick={() => setCur({ ...cur, showAns: true })}
+-              >
+-                أظهر الإجابة
+-              </button>
+-            ) : (
+-              <>
+-                <div className="ans">{cur.a}</div>
+-                <p className="hint">من أجاب بشكل صحيح؟ (يمكن السرقة)</p>
+-                <div className="row">
+-                  <button className="btn" onClick={() => award(0)}>
+-                    {names[0]}
+-                  </button>
+-                  <button className="btn" onClick={() => award(1)}>
+-                    {names[1]}
+-                  </button>
+-                  <button className="btn alt" onClick={() => award(null)}>
+-                    لا أحد
+-                  </button>
+-                </div>
+-              </>
+-            )}
+-          </div>
+-        </div>
++        <QuestionModal
++          cur={cur}
++          cat={catMap.get(cur.cat)}
++          names={names}
++          qrUrl={qrUrl}
++          qrIsLocal={qrIsLocal}
++          onReveal={reveal}
++          onAward={award}
++          onClose={closeCur}
++          onPause={togglePause}
++          onAddTime={addTime}
++        />
+       )}
+     </div>
+   );
+diff --git a/src/CategoryPicker.jsx b/src/CategoryPicker.jsx
+index 1fb8478..fbfa1e3 100644
+--- a/src/CategoryPicker.jsx
++++ b/src/CategoryPicker.jsx
+@@ -1,66 +1,99 @@
+-import { useState } from "react";
+-import { CATEGORIES } from "./data/categories.js";
+-import { GROUPS } from "./data/groups.js";
++import { useMemo, useState } from "react";
+ 
+-// أي فئة ما انحطت في مجموعة تطلع تحت "أخرى"
+-const grouped = new Set(GROUPS.flatMap((g) => g.ids));
+-const rest = CATEGORIES.filter((c) => !grouped.has(c.id)).map((c) => c.id);
+-const ALL = rest.length
+-  ? [...GROUPS, { name: "أخرى", icon: "📦", ids: rest }]
+-  : GROUPS;
++// a category can be played only if all three levels have at least one question
++export const isReady = (c) => c.counts[200] > 0 && c.counts[400] > 0 && c.counts[600] > 0;
+ 
+-export default function CategoryPicker({ chosen, toggle }) {
++function CatButton({ c, on, toggle }) {
++  const ready = isReady(c);
++  return (
++    <button
++      type="button"
++      className={"cat" + (on ? " on" : "") + (ready ? "" : " off")}
++      disabled={!ready && !on}
++      onClick={() => toggle(c.id)}
++      title={ready ? "" : "ناقصة: لا توجد أسئلة في أحد المستويات"}
++    >
++      <span>{c.icon}</span>
++      {c.name}
++      <small>{ready ? `${c.counts[200]} · ${c.counts[400]} · ${c.counts[600]}` : "⚠️ ناقصة"}</small>
++    </button>
++  );
++}
++
++export default function CategoryPicker({ categories, groups, chosen, toggle }) {
+   const [opened, setOpened] = useState([]);
++  const [search, setSearch] = useState("");
+ 
+-  const flip = (name) =>
+-    setOpened((o) =>
+-      o.includes(name) ? o.filter((x) => x !== name) : [...o, name],
+-    );
++  const sections = useMemo(() => {
++    const known = new Set(groups.map((g) => g.id));
++    const list = groups.map((g) => ({
++      id: g.id,
++      name: g.name,
++      icon: g.icon,
++      items: categories.filter((c) => c.groupKey === g.id),
++    }));
++    // categories without a (valid) group go under "أخرى"
++    const rest = categories.filter((c) => !c.groupKey || !known.has(c.groupKey));
++    if (rest.length) list.push({ id: "_other", name: "أخرى", icon: "📦", items: rest });
++    return list.filter((s) => s.items.length);
++  }, [categories, groups]);
++
++  const flip = (id) => setOpened((o) => (o.includes(id) ? o.filter((x) => x !== id) : [...o, id]));
++
++  const term = search.trim().toLowerCase();
++  const found = term ? categories.filter((c) => c.name.toLowerCase().includes(term)) : null;
+ 
+   return (
+     <div className="groups">
+-      {ALL.map((g) => {
+-        const items = g.ids
+-          .map((id) => CATEGORIES.find((c) => c.id === id))
+-          .filter(Boolean);
+-        const isOpen = opened.includes(g.name);
+-        const count = items.filter((c) => chosen.includes(c.id)).length;
+-
+-        return (
+-          <div key={g.name}>
+-            <button
+-              type="button"
+-              className={"group" + (count ? " has" : "")}
+-              aria-expanded={isOpen}
+-              onClick={() => flip(g.name)}
+-            >
+-              <span>
+-                {g.icon} {g.name}
+-              </span>
+-              <span>
+-                {count > 0 && <b>{count} مختارة </b>}
+-                {isOpen ? "▲" : "▼"}
+-              </span>
+-            </button>
++      <input
++        className="search"
++        type="search"
++        placeholder="🔎 ابحث عن فئة…"
++        value={search}
++        onChange={(e) => setSearch(e.target.value)}
++      />
+ 
+-            {isOpen && (
+-              <div className="cats">
+-                {items.map((c) => (
+-                  <button
+-                    type="button"
+-                    key={c.id}
+-                    className={"cat" + (chosen.includes(c.id) ? " on" : "")}
+-                    onClick={() => toggle(c.id)}
+-                  >
+-                    <span>{c.icon}</span>
+-                    {c.name}
+-                  </button>
+-                ))}
+-              </div>
+-            )}
++      {found ? (
++        found.length ? (
++          <div className="cats">
++            {found.map((c) => (
++              <CatButton key={c.id} c={c} on={chosen.includes(c.id)} toggle={toggle} />
++            ))}
+           </div>
+-        );
+-      })}
++        ) : (
++          <p className="hint">لا توجد نتائج</p>
++        )
++      ) : (
++        sections.map((s) => {
++          const isOpen = opened.includes(s.id);
++          const count = s.items.filter((c) => chosen.includes(c.id)).length;
++          return (
++            <div key={s.id}>
++              <button
++                type="button"
++                className={"group" + (count ? " has" : "")}
++                aria-expanded={isOpen}
++                onClick={() => flip(s.id)}
++              >
++                <span>
++                  {s.icon} {s.name}
++                </span>
++                <span>
++                  {count > 0 && <b>{count} مختارة </b>}
++                  {isOpen ? "▲" : "▼"}
++                </span>
++              </button>
++              {isOpen && (
++                <div className="cats">
++                  {s.items.map((c) => (
++                    <CatButton key={c.id} c={c} on={chosen.includes(c.id)} toggle={toggle} />
++                  ))}
++                </div>
++              )}
++            </div>
++          );
++        })
++      )}
+     </div>
+   );
+ }
+diff --git a/src/QuestionModal.jsx b/src/QuestionModal.jsx
+new file mode 100644
+index 0000000..14e3392
+--- /dev/null
++++ b/src/QuestionModal.jsx
+@@ -0,0 +1,135 @@
++import { useEffect } from "react";
++import { QRCodeSVG } from "qrcode.react";
++import { flagUrl } from "./api.js";
++
++// stop the button keeping focus, so keyboard shortcuts keep working after a click
++const click = (fn) => (e) => {
++  e.currentTarget.blur();
++  fn();
++};
++
++export default function QuestionModal({
++  cur,
++  cat,
++  names,
++  qrUrl,
++  qrIsLocal,
++  onReveal,
++  onAward,
++  onClose,
++  onPause,
++  onAddTime,
++}) {
++  const waiting = cur.secret && !cur.showAns; // secret question that is still hidden
++  const canReveal = !(cur.secret && !cur.token); // need the token to fetch the answer
++  const timerOn = cur.started && !cur.showAns;
++
++  // keyboard: Space/Enter = reveal, Esc = back, P = pause, 1..4 = award team, 0 = nobody
++  useEffect(() => {
++    const onKey = (e) => {
++      const el = document.activeElement;
++      if (el && el !== document.body) return;
++      if (!cur.showAns) {
++        if (e.key === " " || e.key === "Enter") {
++          e.preventDefault();
++          if (canReveal) onReveal();
++        } else if (e.key === "Escape") onClose();
++        else if (e.key === "p" || e.key === "P") onPause();
++      } else if (e.key === "0") onAward(null);
++      else {
++        const n = Number(e.key);
++        if (n >= 1 && n <= names.length) onAward(n - 1);
++      }
++    };
++    window.addEventListener("keydown", onKey);
++    return () => window.removeEventListener("keydown", onKey);
++  });
++
++  return (
++    <div className="modal" role="dialog" aria-modal="true">
++      <div className="card">
++        <div className="meta">
++          {cat?.icon} {cat?.name} — {cur.level.points} نقطة
++        </div>
++
++        {(cur.started || !cur.secret) && (
++          <div className={"timer" + (cur.left <= 5 ? " low" : "")}>{cur.left}</div>
++        )}
++        {timerOn && cur.left === 0 && <p className="timeup">انتهى الوقت ⏰</p>}
++        {timerOn && cur.left > 0 && (
++          <div className="tctl">
++            <button className="btn alt sm" onClick={click(onPause)}>
++              {cur.paused ? "▶ استئناف" : "⏸ إيقاف"}
++            </button>
++            <button className="btn alt sm" onClick={click(onAddTime)}>
++              +10 ث
++            </button>
++          </div>
++        )}
++
++        {waiting ? (
++          <>
++            <h2>🙈 الكلمة سرّية</h2>
++            <p className="hint">
++              اللي بيجاوب يمسح الرمز بجواله ويضغط «أظهر الكلمة» — لا تُرِ الشاشة لأحد.
++              <br />
++              يبدأ الوقت لما يظهر الكلمة.
++            </p>
++            {cur.error ? (
++              <div className="err">{cur.error}</div>
++            ) : qrUrl ? (
++              <>
++                <div className="qrbox">
++                  <QRCodeSVG value={qrUrl} size={220} marginSize={0} />
++                </div>
++                <p className="hint small" dir="ltr">
++                  {qrUrl}
++                </p>
++                <p className="status">{cur.started ? "✅ تم فتح الكلمة" : "⏳ بانتظار مسح الرمز…"}</p>
++                {qrIsLocal && (
++                  <div className="err">
++                    العنوان يبدأ بـ localhost فلن يفتح من الجوال. افتح اللعبة من عنوان الشبكة (مثل
++                    http://192.168.x.x:5173) أو اضبط PUBLIC_URL في server/.env
++                  </div>
++                )}
++              </>
++            ) : (
++              <p className="hint">جاري تجهيز الرمز…</p>
++            )}
++          </>
++        ) : (
++          <>
++            <h2>{cur.q}</h2>
++            {cur.img && <img className="flag" src={flagUrl(cur.img)} alt="" />}
++          </>
++        )}
++
++        {!cur.showAns ? (
++          <div className="row">
++            <button className="btn" disabled={!canReveal} onClick={click(onReveal)}>
++              أظهر الإجابة
++            </button>
++            <button className="btn alt" onClick={click(onClose)}>
++              رجوع
++            </button>
++          </div>
++        ) : (
++          <>
++            <div className="ans">{cur.a}</div>
++            <p className="hint">من أجاب بشكل صحيح؟ (يمكن السرقة)</p>
++            <div className="row">
++              {names.map((n, i) => (
++                <button key={i} className="btn" onClick={click(() => onAward(i))}>
++                  {n}
++                </button>
++              ))}
++              <button className="btn alt" onClick={click(() => onAward(null))}>
++                لا أحد
++              </button>
++            </div>
++          </>
++        )}
++      </div>
++    </div>
++  );
++}
+diff --git a/src/WordView.jsx b/src/WordView.jsx
+new file mode 100644
+index 0000000..297231a
+--- /dev/null
++++ b/src/WordView.jsx
+@@ -0,0 +1,62 @@
++import { useEffect, useRef, useState } from "react";
++import { api } from "./api.js";
++
++// The page a player sees after scanning the QR code (#/w/<token>).
++// The word is only requested when the player taps the button, so the host's timer starts at that moment
++// (and link-preview bots / QR scanners that pre-fetch the URL can't trigger it).
++export default function WordView({ token }) {
++  const [st, setSt] = useState({ phase: "ready", word: "", msg: "" }); // ready | loading | shown | hidden | error
++  const lock = useRef(null);
++
++  const show = async () => {
++    if (st.word) return setSt((s) => ({ ...s, phase: "shown" }));
++    setSt((s) => ({ ...s, phase: "loading" }));
++    try {
++      const { word } = await api.revealWord(token);
++      setSt({ phase: "shown", word, msg: "" });
++    } catch (e) {
++      setSt({ phase: "error", word: "", msg: e.message });
++    }
++  };
++
++  // keep the phone screen on while the word is visible
++  useEffect(() => {
++    if (st.phase !== "shown") return;
++    navigator.wakeLock?.request("screen").then((l) => (lock.current = l)).catch(() => {});
++    return () => {
++      lock.current?.release?.().catch?.(() => {});
++      lock.current = null;
++    };
++  }, [st.phase]);
++
++  return (
++    <div className="wrap center wordview">
++      <h1>🙈 الكلمة السرّية</h1>
++
++      {(st.phase === "ready" || st.phase === "hidden" || st.phase === "loading") && (
++        <>
++          <p className="hint">
++            تأكد إن ما أحد يشوف شاشتك، وبعدين اضغط.
++            <br />
++            <b>الوقت يبدأ لحظة الضغط.</b>
++          </p>
++          <button className="btn big-btn" disabled={st.phase === "loading"} onClick={show}>
++            {st.phase === "loading" ? "…" : "👁️ أظهر الكلمة"}
++          </button>
++        </>
++      )}
++
++      {st.phase === "shown" && (
++        <>
++          <div className="word">{st.word}</div>
++          <p className="hint">لا تقولها بصوت عالي!</p>
++          <button className="btn alt" onClick={() => setSt((s) => ({ ...s, phase: "hidden" }))}>
++            إخفاء الكلمة
++          </button>
++        </>
++      )}
++
++      {st.phase === "error" && <div className="err">{st.msg}</div>}
++    </div>
++  );
++}
+diff --git a/src/api.js b/src/api.js
+new file mode 100644
+index 0000000..cf504b8
+--- /dev/null
++++ b/src/api.js
+@@ -0,0 +1,91 @@
++// Everything the frontend knows about the server lives here.
++// In dev, Vite proxies /api -> http://localhost:5000 (see vite.config.js).
++// If the API is on another domain, build with VITE_API_URL=https://your-api.example.com
++const BASE = (import.meta.env.VITE_API_URL || "").replace(/\/+$/, "") + "/api";
++const KEY = "qg_admin_key";
++
++export const getAdminKey = () => {
++  try {
++    return sessionStorage.getItem(KEY) || "";
++  } catch {
++    return "";
++  }
++};
++export const setAdminKey = (k) => {
++  try {
++    if (k) sessionStorage.setItem(KEY, k);
++    else sessionStorage.removeItem(KEY);
++  } catch {
++    /* ignore */
++  }
++};
++
++async function call(path, { method = "GET", body, admin = false } = {}) {
++  const headers = {};
++  if (body !== undefined) headers["Content-Type"] = "application/json";
++  if (admin) {
++    const k = getAdminKey();
++    if (k) headers["x-admin-key"] = k;
++  }
++  let res;
++  try {
++    res = await fetch(`${BASE}${path}`, {
++      method,
++      headers,
++      body: body !== undefined ? JSON.stringify(body) : undefined,
++    });
++  } catch {
++    throw new Error("تعذّر الاتصال بالخادم");
++  }
++  let data = null;
++  try {
++    data = await res.json();
++  } catch {
++    /* empty body */
++  }
++  if (!res.ok) {
++    const e = new Error(data?.error || `خطأ في الخادم (${res.status})`);
++    e.status = res.status;
++    e.data = data;
++    throw e;
++  }
++  return data;
++}
++
++const qs = (o) => {
++  const p = new URLSearchParams();
++  for (const [k, v] of Object.entries(o)) if (v !== "" && v != null) p.set(k, v);
++  const s = p.toString();
++  return s ? `?${s}` : "";
++};
++
++export const flagUrl = (code) => `${BASE}/flags/${encodeURIComponent(code)}.svg`;
++
++export const api = {
++  // ---- game ----
++  config: () => call("/config"),
++  categories: () => call("/categories"),
++  groups: () => call("/groups"),
++  questions: (ids) => call(`/questions?cats=${ids.map(encodeURIComponent).join(",")}`),
++  // ---- secret word (yes/no) ----
++  createReveal: (questionId) => call("/reveal", { method: "POST", body: { questionId } }),
++  revealStatus: (token) => call(`/reveal/${token}/status`),
++  revealWord: (token) => call(`/reveal/${token}`),
++  revealAnswer: (token) => call(`/reveal/${token}/answer`),
++  // ---- admin ----
++  adminCheck: () => call("/admin/check", { admin: true }),
++  adminQuestions: (filters) => call(`/questions/admin${qs(filters)}`, { admin: true }),
++  addQuestion: (b) => call("/questions", { method: "POST", body: b, admin: true }),
++  updateQuestion: (id, b) => call(`/questions/${id}`, { method: "PUT", body: b, admin: true }),
++  deleteQuestion: (id) => call(`/questions/${id}`, { method: "DELETE", admin: true }),
++  addCategory: (b) => call("/categories", { method: "POST", body: b, admin: true }),
++  updateCategory: (id, b) => call(`/categories/${id}`, { method: "PUT", body: b, admin: true }),
++  deleteCategory: (id, force = false) =>
++    call(`/categories/${id}${force ? "?force=true" : ""}`, { method: "DELETE", admin: true }),
++  addGroup: (b) => call("/groups", { method: "POST", body: b, admin: true }),
++  updateGroup: (id, b) => call(`/groups/${id}`, { method: "PUT", body: b, admin: true }),
++  deleteGroup: (id) => call(`/groups/${id}`, { method: "DELETE", admin: true }),
++  flags: () => call("/flags"),
++  putFlag: (code, svg) => call(`/flags/${encodeURIComponent(code)}`, { method: "PUT", body: { svg }, admin: true }),
++  deleteFlag: (code) => call(`/flags/${encodeURIComponent(code)}`, { method: "DELETE", admin: true }),
++};
+diff --git a/src/constants.js b/src/constants.js
+new file mode 100644
+index 0000000..2b32d16
+--- /dev/null
++++ b/src/constants.js
+@@ -0,0 +1,6 @@
++// points -> seconds allowed for that level
++export const LEVELS = [
++  { points: 200, seconds: 20 },
++  { points: 400, seconds: 50 },
++  { points: 600, seconds: 80 },
++];
+diff --git a/src/main.jsx b/src/main.jsx
+index 11e2628..43fd1e1 100644
+--- a/src/main.jsx
++++ b/src/main.jsx
+@@ -1,5 +1,29 @@
+-import React from 'react';
++import React, { useEffect, useState } from 'react';
+ import { createRoot } from 'react-dom/client';
+ import App from './App.jsx';
++import Admin from './Admin.jsx';
++import WordView from './WordView.jsx';
+ import './styles.css';
+-createRoot(document.getElementById('root')).render(<App />);
++
++// tiny hash router:  #/admin  -> admin page,  #/w/<token>  -> secret word (phone),  anything else -> the game
++const parse = () => {
++  const h = window.location.hash || '';
++  const w = h.match(/^#\/w\/([a-f0-9]{24})$/i);
++  if (w) return { page: 'word', token: w[1] };
++  if (h.startsWith('#/admin')) return { page: 'admin' };
++  return { page: 'game' };
++};
++
++function Root() {
++  const [route, setRoute] = useState(parse);
++  useEffect(() => {
++    const f = () => setRoute(parse());
++    window.addEventListener('hashchange', f);
++    return () => window.removeEventListener('hashchange', f);
++  }, []);
++  if (route.page === 'word') return <WordView token={route.token} />;
++  if (route.page === 'admin') return <Admin />;
++  return <App />;
++}
++
++createRoot(document.getElementById('root')).render(<Root />);
+diff --git a/src/sound.js b/src/sound.js
+new file mode 100644
+index 0000000..6979527
+--- /dev/null
++++ b/src/sound.js
+@@ -0,0 +1,33 @@
++import { store } from "./storage.js";
++
++let ctx = null;
++let muted = store.get("qg_muted", false);
++
++function tone(freq, ms, vol = 0.15) {
++  if (muted) return;
++  try {
++    ctx ||= new (window.AudioContext || window.webkitAudioContext)();
++    if (ctx.state === "suspended") ctx.resume();
++    const o = ctx.createOscillator();
++    const g = ctx.createGain();
++    o.type = "sine";
++    o.frequency.value = freq;
++    g.gain.value = vol;
++    o.connect(g);
++    g.connect(ctx.destination);
++    o.start();
++    o.stop(ctx.currentTime + ms / 1000);
++  } catch {
++    /* sound is optional */
++  }
++}
++
++export const sound = {
++  tick: () => tone(660, 70),
++  end: () => tone(440, 600, 0.25),
++  isMuted: () => muted,
++  setMuted(m) {
++    muted = m;
++    store.set("qg_muted", m);
++  },
++};
+diff --git a/src/storage.js b/src/storage.js
+new file mode 100644
+index 0000000..00b94f2
+--- /dev/null
++++ b/src/storage.js
+@@ -0,0 +1,25 @@
++// localStorage that never throws (private mode, quota, disabled storage...)
++export const store = {
++  get(key, fallback = null) {
++    try {
++      const v = localStorage.getItem(key);
++      return v == null ? fallback : JSON.parse(v);
++    } catch {
++      return fallback;
++    }
++  },
++  set(key, value) {
++    try {
++      localStorage.setItem(key, JSON.stringify(value));
++    } catch {
++      /* ignore */
++    }
++  },
++  del(key) {
++    try {
++      localStorage.removeItem(key);
++    } catch {
++      /* ignore */
++    }
++  },
++};
+diff --git a/src/styles.css b/src/styles.css
+index 1670c0b..4489a71 100644
+--- a/src/styles.css
++++ b/src/styles.css
+@@ -40,4 +40,61 @@ input{font:inherit;padding:10px 14px;border-radius:8px;border:2px solid var(--go
+ .group{width:100%;display:flex;justify-content:space-between;align-items:center;font:inherit;font-weight:700;color:var(--ink);background:var(--panel);border:2px solid transparent;border-radius:10px;padding:14px;cursor:pointer}
+ .group.has{border-color:var(--gold)}
+ .group b{color:var(--gold);margin-inline-end:8px}
+-.groups .cats{margin-top:8px}
+\ No newline at end of file
++.groups .cats{margin-top:8px}
++/* ---------- v2: shared bits ---------- */
++a{color:var(--gold)}
++.hint.small,.small{font-size:.85rem}
++.btn.sm{padding:6px 14px;font-size:.9rem}
++.btn.danger{border-color:var(--red);color:var(--red)}
++.link{font:inherit;background:none;border:0;color:var(--gold);text-decoration:underline;cursor:pointer;padding:0}
++.err{background:#5b1f14;border:2px solid var(--red);border-radius:10px;padding:10px 14px;margin:10px auto;max-width:640px;text-align:center}
++textarea,select{font:inherit;padding:10px 14px;border-radius:8px;border:2px solid var(--gold);background:var(--panel);color:var(--ink)}
++select option{background:var(--panel);color:var(--ink)}
++.tname{display:flex;gap:6px;align-items:center}
++.search{width:100%;margin-bottom:8px}
++
++/* ---------- v2: category picker ---------- */
++.cat small{font-size:.75rem;opacity:.7}
++.cat.off{opacity:.4;cursor:not-allowed}
++
++/* ---------- v2: score card ---------- */
++.score{flex-wrap:wrap}
++.adj{display:flex;gap:6px;justify-content:center;margin-top:2px}
++.adj button{font:inherit;width:28px;height:24px;line-height:1;border:1px solid var(--ink);border-radius:6px;background:transparent;color:var(--ink);cursor:pointer;opacity:.5}
++.adj button:hover{opacity:1}
++
++/* ---------- v2: question modal ---------- */
++.modal{overflow:auto}
++.card{max-height:100%;overflow:auto}
++.tctl{display:flex;gap:8px;justify-content:center;margin-bottom:8px}
++.timeup{margin:0;color:var(--red);font-weight:900}
++.qrbox{background:#fff;padding:14px;border-radius:12px;display:inline-block;margin:8px auto;line-height:0}
++.qrbox svg{max-width:100%;height:auto}
++.status{font-weight:700;margin:6px 0 14px}
++.hint.small[dir=ltr]{word-break:break-all;margin:0}
++
++/* ---------- v2: phone page (secret word) ---------- */
++.wordview{max-width:520px;padding-top:40px}
++.wordview .word{font-size:clamp(2.4rem,14vw,5rem);font-weight:900;color:var(--gold);margin:28px 0;word-break:break-word}
++.big-btn{font-size:1.6rem;padding:18px 36px;margin-top:16px}
++
++/* ---------- v2: admin ---------- */
++.admin{max-width:1100px}
++.admin input,.admin textarea,.admin select{text-align:start}
++.admin input.icon{width:72px;text-align:center}
++.tabs{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:12px 0}
++.filters select,.filters input{min-width:160px}
++.addbox{background:var(--panel);border-radius:10px;padding:10px 14px;margin:12px 0}
++.addbox summary{cursor:pointer;font-weight:700}
++.arow{background:var(--panel);border:2px solid transparent;border-radius:10px;padding:10px;margin:8px 0;display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:start}
++.arow.dirty{border-color:var(--gold)}
++.arow textarea,.arow input{width:100%}
++.arow-side{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
++.arow-side select,.arow-side input{width:auto;min-width:110px}
++.arow.cat-row{grid-template-columns:1fr 1fr}
++.toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#24574c;border:2px solid var(--gold);padding:10px 18px;border-radius:10px;z-index:50;max-width:90vw}
++.toast.bad{background:#5b1f14;border-color:var(--red)}
++.flaggrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px}
++.flagcell{background:var(--panel);border-radius:10px;padding:8px;text-align:center;display:flex;flex-direction:column;gap:4px;align-items:center}
++.flagcell img{width:80px;height:54px;object-fit:contain;background:#fff;border-radius:4px}
++@media(max-width:800px){.arow,.arow.cat-row{grid-template-columns:1fr}}
+diff --git a/vite.config.js b/vite.config.js
+index bd5899b..5a829c4 100644
+--- a/vite.config.js
++++ b/vite.config.js
+@@ -1,3 +1,13 @@
+ import { defineConfig } from 'vite';
+ import react from '@vitejs/plugin-react';
+-export default defineConfig({ plugins: [react()] });
++
++// host: true  -> the dev/preview server is reachable from phones on the same Wi-Fi
++//                (needed so the yes/no QR code can be opened on a phone)
++// proxy       -> the browser talks to /api on the same address, Vite forwards it to the Express server
++const proxy = { '/api': process.env.VITE_API_TARGET || 'http://localhost:5000' };
++
++export default defineConfig({
++  plugins: [react()],
++  server: { host: true, proxy },
++  preview: { host: true, proxy },
++});
