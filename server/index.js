@@ -9,6 +9,8 @@ import Category from "./models/Category.js";
 import Question from "./models/Question.js";
 import Group from "./models/Group.js";
 import Flag from "./models/Flag.js";
+import Media from "./models/Media.js";
+import Report from "./models/Report.js";
 import Reveal from "./models/Reveal.js";
 import categoriesRouter from "./routes/categories.js";
 import groupsRouter from "./routes/groups.js";
@@ -16,6 +18,10 @@ import questionsRouter from "./routes/questions.js";
 import flagsRouter from "./routes/flags.js";
 import revealRouter from "./routes/reveal.js";
 import exportRouter from "./routes/export.js";
+import importRouter from "./routes/import.js";
+import mediaRouter from "./routes/media.js";
+import reportsRouter from "./routes/reports.js";
+import statsRouter from "./routes/stats.js";
 import { requireAdmin } from "./middleware/admin.js";
 
 const { MONGODB_URI, PORT = 5000, CLIENT_ORIGIN = "", ADMIN_KEY, PUBLIC_URL = "", TRUST_PROXY } = process.env;
@@ -29,8 +35,10 @@ if (TRUST_PROXY) app.set("trust proxy", Number(TRUST_PROXY) || TRUST_PROXY);
 const origins = CLIENT_ORIGIN.split(",").map((s) => s.trim()).filter(Boolean);
 app.use(cors({ origin: origins.length ? origins : true }));
 
-// flags has its own (bigger) JSON parser for SVG uploads, so it is mounted BEFORE the global one
+// these have their own body parsers (SVG / bulk JSON / raw image bytes), so they are mounted BEFORE the global one
 app.use("/api/flags", flagsRouter);
+app.use("/api/import", importRouter);
+app.use("/api/media", mediaRouter);
 app.use(express.json({ limit: "100kb" }));
 
 // lets the UI know whether it must ask for the admin key, and which address phones should open (QR code)
@@ -45,6 +53,8 @@ app.use("/api/groups", groupsRouter);
 app.use("/api/questions", questionsRouter);
 app.use("/api/reveal", revealRouter);
 app.use("/api/export", exportRouter);
+app.use("/api/reports", reportsRouter);
+app.use("/api/stats", statsRouter);
 app.use("/api", (_req, res) => res.status(404).json({ error: "المسار غير موجود" }));
 
 // Optional: if you ran `npm run build` in the repo root, serve the built game too
@@ -65,7 +75,7 @@ app.use((err, _req, res, _next) => {
 
 try {
   await mongoose.connect(MONGODB_URI, { serverSelectionTimeoutMS: 8000 });
-  await Promise.all([Category.init(), Question.init(), Group.init(), Flag.init()]); // indexes
+  await Promise.all([Category.init(), Question.init(), Group.init(), Flag.init(), Media.init(), Report.init()]); // indexes
   // the TTL index lets MongoDB delete old QR tokens by itself; the game still works without it
   await Reveal.init().catch((e) => console.warn("⚠️  Could not create the QR token TTL index:", e.message));
   console.log("✅ MongoDB connected");

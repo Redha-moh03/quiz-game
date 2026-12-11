@@ -1,7 +1,5 @@
 import { useMemo, useState } from "react";
-
-// a category can be played only if all three levels have at least one question
-export const isReady = (c) => c.counts[200] > 0 && c.counts[400] > 0 && c.counts[600] > 0;
+import { isReady } from "./game/categories.js";
 
 function CatButton({ c, on, toggle }) {
   const ready = isReady(c);

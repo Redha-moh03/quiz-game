@@ -1,6 +1,8 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
-import { flagUrl } from "./api.js";
+import { flagUrl, mediaUrl } from "./api.js";
+import ReportBox from "./components/ReportBox.jsx";
+import { fitSize } from "./game/fit.js";
 
 // stop the button keeping focus, so keyboard shortcuts keep working after a click
 const click = (fn) => (e) => {
@@ -8,38 +10,66 @@ const click = (fn) => (e) => {
   fn();
 };
 
-export default function QuestionModal({
-  cur,
-  cat,
-  names,
-  qrUrl,
-  qrIsLocal,
-  onReveal,
-  onAward,
-  onClose,
-  onPause,
-  onAddTime,
-}) {
-  const waiting = cur.secret && !cur.showAns; // secret question that is still hidden
-  const canReveal = !(cur.secret && !cur.token); // need the token to fetch the answer
-  const timerOn = cur.started && !cur.showAns;
+// bonus tile "wager": the team on turn bets points before it sees the question
+function WagerStep({ name, score, onWager }) {
+  const max = Math.max(600, score);
+  const [amount, setAmount] = useState(200);
+  const value = Math.min(max, Math.max(100, Math.round(Number(amount) || 100)));
+  const presets = [...new Set([100, 200, 400, 600, max])].filter((n) => n <= max);
+  return (
+    <div className="wager">
+      <h2>🎲 رهان!</h2>
+      <p className="hint">
+        {name} — رصيدكم {score}. اختاروا مبلغ الرهان (من 100 إلى {max}). الإجابة الصحيحة تربح المبلغ، والخاطئة تخسره.
+      </p>
+      <div className="row">
+        {presets.map((n) => (
+          <button key={n} className={"btn sm" + (n === value ? "" : " alt")} onClick={click(() => setAmount(n))}>
+            {n === max && max > 600 ? `الكل (${n})` : n}
+          </button>
+        ))}
+        <input type="number" min={100} max={max} step={50} value={amount} onChange={(e) => setAmount(e.target.value)} />
+      </div>
+      <div className="row">
+        <button className="btn" onClick={click(() => onWager(value))}>
+          ثبّت الرهان ({value})
+        </button>
+      </div>
+    </div>
+  );
+}
 
-  // keyboard: Space/Enter = reveal, Esc = back, P = pause, 1..4 = award team, 0 = nobody
+export default function QuestionModal({ q, cat, names, penaltyPct, qrUrl, qrIsLocal }) {
+  const { cur, left, scores } = q;
+  const answer = cur.phase === "answer";
+  const wagering = cur.phase === "wager";
+  const running = cur.phase === "running";
+  const hidden = cur.secret && !answer && !wagering; // the secret word is only on the player's phone
+  const canReveal = (running || cur.phase === "waiting") && !(cur.secret && !cur.token);
+  const teams = cur.bonus === "wager" ? [cur.turn] : names.map((_, i) => i); // who may answer
+  const lossOf = cur.bonus === "wager" ? cur.value : Math.round(((cur.value ?? 0) * penaltyPct) / 100);
+
+  // keyboard: Space/Enter = reveal, Esc = back, P = pause, 1..4 = correct, Shift+1..4 = wrong, 0 = nobody
   useEffect(() => {
     const onKey = (e) => {
       const el = document.activeElement;
       if (el && el !== document.body) return;
-      if (!cur.showAns) {
+      if (e.key === "Escape" && !answer) return q.close();
+      if (wagering) return;
+      if (!answer) {
         if (e.key === " " || e.key === "Enter") {
           e.preventDefault();
-          if (canReveal) onReveal();
-        } else if (e.key === "Escape") onClose();
-        else if (e.key === "p" || e.key === "P") onPause();
-      } else if (e.key === "0") onAward(null);
-      else {
-        const n = Number(e.key);
-        if (n >= 1 && n <= names.length) onAward(n - 1);
+          if (canReveal) q.reveal();
+        } else if (e.key === "p" || e.key === "P") q.pause();
+        return;
       }
+      if (e.key === "0") return q.nobody();
+      const m = /^(?:Digit|Numpad)([1-9])$/.exec(e.code);
+      if (!m) return;
+      const i = Number(m[1]) - 1;
+      if (!teams.includes(i) || cur.missed.includes(i)) return;
+      if (e.shiftKey) q.wrong(i);
+      else q.correct(i);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -49,25 +79,28 @@ export default function QuestionModal({
     <div className="modal" role="dialog" aria-modal="true">
       <div className="card">
         <div className="meta">
-          {cat?.icon} {cat?.name} — {cur.level.points} نقطة
+          {cat?.icon} {cat?.name} — {cur.value ?? cur.level.points} نقطة
+          {cur.bonus === "double" && <span className="badge">🔥 نقاط مضاعفة</span>}
+          {cur.bonus === "wager" && <span className="badge">🎲 رهان</span>}
         </div>
+        <p className="hint small">الدور على: {names[cur.turn]}</p>
 
-        {(cur.started || !cur.secret) && (
-          <div className={"timer" + (cur.left <= 5 ? " low" : "")}>{cur.left}</div>
-        )}
-        {timerOn && cur.left === 0 && <p className="timeup">انتهى الوقت ⏰</p>}
-        {timerOn && cur.left > 0 && (
+        {(running || answer) && <div className={"timer" + (left <= 5 ? " low" : "")}>{left}</div>}
+        {running && left === 0 && <p className="timeup">انتهى الوقت ⏰</p>}
+        {running && left > 0 && (
           <div className="tctl">
-            <button className="btn alt sm" onClick={click(onPause)}>
+            <button className="btn alt sm" onClick={click(q.pause)}>
               {cur.paused ? "▶ استئناف" : "⏸ إيقاف"}
             </button>
-            <button className="btn alt sm" onClick={click(onAddTime)}>
+            <button className="btn alt sm" onClick={click(q.addTime)}>
               +10 ث
             </button>
           </div>
         )}
 
-        {waiting ? (
+        {wagering ? (
+          <WagerStep name={names[cur.turn]} score={scores[cur.turn]} onWager={q.setWager} />
+        ) : hidden ? (
           <>
             <h2>🙈 الكلمة سرّية</h2>
             <p className="hint">
@@ -85,11 +118,16 @@ export default function QuestionModal({
                 <p className="hint small" dir="ltr">
                   {qrUrl}
                 </p>
-                <p className="status">{cur.started ? "✅ تم فتح الكلمة" : "⏳ بانتظار مسح الرمز…"}</p>
+                <p className="status">{running ? "✅ تم فتح الكلمة" : "⏳ بانتظار مسح الرمز…"}</p>
+                {cur.phase === "waiting" && (
+                  <button className="btn alt sm" onClick={click(q.startNow)}>
+                    ابدأ الوقت الآن
+                  </button>
+                )}
                 {qrIsLocal && (
                   <div className="err">
-                    العنوان يبدأ بـ localhost فلن يفتح من الجوال. افتح اللعبة من عنوان الشبكة (مثل
-                    http://192.168.x.x:5173) أو اضبط PUBLIC_URL في server/.env
+                    العنوان يبدأ بـ localhost فلن يفتح من الجوال. افتح اللعبة من عنوان الشبكة (مثل http://192.168.x.x:5173) أو اضبط
+                    PUBLIC_URL في server/.env
                   </div>
                 )}
               </>
@@ -99,36 +137,58 @@ export default function QuestionModal({
           </>
         ) : (
           <>
-            <h2>{cur.q}</h2>
+            <h2 style={{ fontSize: fitSize(cur.q) }}>{cur.q}</h2>
+            {cur.media && <img className="qimg" src={mediaUrl(cur.media)} alt="" />}
             {cur.img && <img className="flag" src={flagUrl(cur.img)} alt="" />}
           </>
         )}
 
-        {!cur.showAns ? (
-          <div className="row">
-            <button className="btn" disabled={!canReveal} onClick={click(onReveal)}>
-              أظهر الإجابة
-            </button>
-            <button className="btn alt" onClick={click(onClose)}>
-              رجوع
-            </button>
-          </div>
-        ) : (
-          <>
-            <div className="ans">{cur.a}</div>
-            <p className="hint">من أجاب بشكل صحيح؟ (يمكن السرقة)</p>
+        {!wagering &&
+          (!answer ? (
             <div className="row">
-              {names.map((n, i) => (
-                <button key={i} className="btn" onClick={click(() => onAward(i))}>
-                  {n}
-                </button>
-              ))}
-              <button className="btn alt" onClick={click(() => onAward(null))}>
-                لا أحد
+              <button className="btn" disabled={!canReveal} onClick={click(q.reveal)}>
+                أظهر الإجابة
+              </button>
+              <button className="btn alt" onClick={click(q.close)}>
+                رجوع
               </button>
             </div>
-          </>
-        )}
+          ) : (
+            <>
+              <div className="ans" style={{ fontSize: fitSize(cur.a, 1.15) }}>
+                {cur.a}
+              </div>
+              <p className="hint">
+                {cur.bonus === "wager" ? "هل أجاب الفريق صح؟" : "من أجاب بشكل صحيح؟ (يمكن السرقة)"}
+                {lossOf > 0 && ` — الخطأ يخصم ${lossOf}`}
+              </p>
+              <div className="tgrid">
+                {teams.map((i) => {
+                  const missed = cur.missed.includes(i);
+                  return (
+                    <div key={i} className={"tteam" + (missed ? " missed" : "")}>
+                      <b>{names[i]}</b>
+                      <div className="row tight">
+                        <button className="btn ok sm" disabled={missed} onClick={click(() => q.correct(i))}>
+                          ✓ صح
+                        </button>
+                        <button className="btn bad sm" disabled={missed} onClick={click(() => q.wrong(i))}>
+                          ✗ خطأ{lossOf > 0 ? ` (−${lossOf})` : ""}
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="row">
+                <button className="btn alt" onClick={click(q.nobody)}>
+                  لا أحد
+                </button>
+              </div>
+              {cur.id && <ReportBox questionId={cur.id} />}
+              <p className="hint small keys">Space إظهار · P إيقاف · 1-4 صح · Shift+1-4 خطأ · 0 لا أحد · Esc رجوع</p>
+            </>
+          ))}
       </div>
     </div>
   );

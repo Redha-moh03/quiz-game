@@ -1,0 +1,129 @@
+import { useEffect, useReducer, useRef } from "react";
+import { api } from "../api.js";
+import { isTicking, openQuestion, questionReducer, secondsLeft } from "../game/question.js";
+import { pickQuestion } from "../game/picks.js";
+import { computeDeltas } from "../game/scoring.js";
+import { sound } from "../sound.js";
+import { useTick } from "./useTick.js";
+
+const NO_QUESTION = { id: null, q: "لا توجد أسئلة هنا بعد", a: "—" };
+
+// Everything about the question that is open: picking it, the countdown, the secret-word phone flow,
+// the bonus tile and marking who answered right / wrong.
+//   onFinish(entry) is called once when the question is closed with a result.
+export function useQuestion({ game, questions, used, onFinish, onRecycle }) {
+  const { rules, names, scores, turn, bonusKey } = game;
+  const [cur, dispatch] = useReducer(questionReducer, null);
+  const seq = useRef(0); // ignores answers of requests that belong to a question that is already closed
+
+  const running = isTicking(cur);
+  useTick(running);
+  const left = cur ? secondsLeft(cur, Date.now()) : 0; // computed from a deadline, so it never drifts
+
+  useEffect(() => {
+    if (!running) return;
+    if (left === 0) sound.end();
+    else if (left <= 5) sound.tick();
+  }, [left, running]);
+
+  // secret word: poll until the phone has opened it, then the timer starts
+  const token = cur?.token;
+  const waiting = Boolean(token) && cur?.phase === "waiting";
+  useEffect(() => {
+    if (!waiting) return;
+    let stop = false;
+    const t = setInterval(async () => {
+      try {
+        const s = await api.revealStatus(token);
+        if (!stop && s.viewed) dispatch({ type: "STARTED", now: Date.now() });
+      } catch {
+        /* keep polling */
+      }
+    }, 1500);
+    return () => {
+      stop = true;
+      clearInterval(t);
+    };
+  }, [waiting, token]);
+
+  const open = async (catId, level) => {
+    const pool = questions[catId]?.[level.points] || [];
+    const { item, recycled } = pickQuestion(pool, used.exclude());
+    if (recycled) {
+      used.recycle(pool.map((x) => x.id));
+      onRecycle?.(catId, level);
+    }
+    const it = item || NO_QUESTION;
+    const key = `${catId}-${level.points}`;
+    const bonus = rules.bonus !== "off" && bonusKey === key ? rules.bonus : null;
+    const mine = ++seq.current;
+    dispatch({ type: "OPEN", cur: openQuestion({ cat: catId, level, seconds: rules.seconds[level.points], item: it, bonus, turn, now: Date.now() }) });
+    if (it.id) used.peek(it.id);
+    if (!it.secret) return;
+    try {
+      const { token } = await api.createReveal(it.id);
+      if (seq.current === mine) dispatch({ type: "TOKEN", token });
+    } catch (e) {
+      if (seq.current === mine) dispatch({ type: "ERROR", error: e.message });
+    }
+  };
+
+  const close = () => {
+    seq.current++;
+    dispatch({ type: "CLOSE" });
+  };
+
+  const reveal = async () => {
+    if (!cur || cur.phase === "answer" || cur.phase === "wager") return;
+    if (cur.secret && cur.a === undefined) {
+      if (!cur.token) return;
+      const mine = seq.current;
+      try {
+        const r = await api.revealAnswer(cur.token);
+        if (seq.current === mine) dispatch({ type: "ANSWER", now: Date.now(), data: { q: r.q, a: r.a, img: r.img, media: r.media } });
+      } catch (e) {
+        if (seq.current === mine) dispatch({ type: "ERROR", error: e.message });
+      }
+      return;
+    }
+    dispatch({ type: "ANSWER", now: Date.now() });
+  };
+
+  // closes the question: `winner` is a team index or null (nobody)
+  const finish = (winner, missed = cur.missed) => {
+    if (!cur) return;
+    const deltas = computeDeltas({
+      teams: names.length, winner, missed, value: cur.value ?? 0, penaltyPct: rules.penalty, wager: cur.bonus === "wager",
+    });
+    if (cur.id) used.commit(cur.id);
+    seq.current++;
+    onFinish({ key: `${cur.cat}-${cur.level.points}`, qid: cur.id, cat: cur.cat, pts: cur.level.points, deltas, outcome: winner == null ? "missed" : "correct" });
+    dispatch({ type: "CLOSE" });
+  };
+
+  // a wrong answer: the team is marked (and loses points if the rules say so); the others may still answer.
+  // When nobody is left (or it was a bet) the question closes.
+  const wrong = (team) => {
+    if (!cur || cur.missed.includes(team)) return;
+    const missed = [...cur.missed, team];
+    if (cur.bonus === "wager" || missed.length >= names.length) finish(null, missed);
+    else dispatch({ type: "MISS", team });
+  };
+
+  return {
+    cur,
+    left,
+    scores,
+    open,
+    close,
+    reveal,
+    finish,
+    wrong,
+    correct: (team) => finish(team),
+    nobody: () => finish(null),
+    pause: () => dispatch({ type: "PAUSE", now: Date.now() }),
+    addTime: () => dispatch({ type: "ADD_TIME" }),
+    startNow: () => dispatch({ type: "STARTED", now: Date.now() }),
+    setWager: (amount) => dispatch({ type: "WAGER", amount, now: Date.now() }),
+  };
+}
