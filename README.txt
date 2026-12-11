@@ -45,6 +45,44 @@ Any category can use this: Admin > Categories > mode = "سرّي (QR)".
 The phone must be able to reach the address in PUBLIC_URL (same Wi-Fi, or your deployed domain).
 
 
+GAME RULES (setup screen > ⚙️ قواعد اللعبة)
+------------------------------------------
+  number of categories   4 to 6
+  seconds per level      200 / 400 / 600 each has its own time
+  wrong answer           no penalty, half, or full points are taken from the team that answers wrong
+                         (✗ on the answer screen; the other teams can still steal, Shift+1..4 on the keyboard)
+  hidden tile            one random tile per game that looks like the others:
+                           🔥 double points   or   🎲 wager (the team on turn bets 100..max(600, its score)
+                           before it sees the question; right = +bet, wrong = -bet)
+The rules are remembered for the next game. "🔁 Rematch" on the end screen keeps teams, categories and rules and
+draws new questions.
+
+
+QUESTION PICTURES, IMPORT, STATS, REPORTS (admin page)
+------------------------------------------------------
+  🖼️ pictures      each question can have an uploaded picture (png / jpg / webp / gif, max 3 MB) stored in
+                   MongoDB, in addition to the flag code. Audio can be added the same way later (models/Media.js).
+  استيراد          CSV (category, points, question, answer, img) or the JSON made by "export JSON".
+                   It shows a preview first and skips questions that already exist in the category.
+  bulk actions     tick questions in the list, then move them to another level / category, or delete them.
+  الإحصائيات       every closed question is counted (asked / answered right). The tab shows the success rate per
+                   level and category and suggests moving questions that are too easy / too hard for their level.
+  البلاغات         "🚩 إبلاغ" on the answer screen flags a question; reports are merged and listed in the admin page.
+No migration is needed: the new fields are created on first use.
+
+
+CODE MAP
+--------
+  src/App.jsx            wires the pieces together (about 130 lines)
+  src/game/              pure game logic: reducer, rules, scoring, question timer, picking  (unit tested)
+  src/hooks/             useQuestion (open question + timer + secret word), useBootstrap, useUsedQuestions, ...
+  src/screens/           Setup, Board, End
+  src/components/        RulesPanel, ChosenBar, ReportBox, Toast
+  src/admin/             one file per admin tab (questions, import, stats, reports, categories, groups, flags)
+  server/lib/            pure helpers (import planning, difficulty review, text normalising)  (unit tested)
+  npm test               runs all unit tests (Node 18+, no extra packages)
+
+
 DEPLOY
 ------
 npm run build           (root)  -> dist/

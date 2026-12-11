@@ -20,36 +20,51 @@ export const setAdminKey = (k) => {
   }
 };
 
-async function call(path, { method = "GET", body, admin = false } = {}) {
-  const headers = {};
-  if (body !== undefined) headers["Content-Type"] = "application/json";
+// low level: adds the admin key, a timeout (flaky Wi-Fi must not freeze the game) and readable errors
+async function request(path, { method = "GET", body, rawBody, headers = {}, admin = false, timeout = 15000 } = {}) {
+  const h = { ...headers };
+  if (body !== undefined) h["Content-Type"] = "application/json";
   if (admin) {
     const k = getAdminKey();
-    if (k) headers["x-admin-key"] = k;
+    if (k) h["x-admin-key"] = k;
   }
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), timeout);
   let res;
   try {
     res = await fetch(`${BASE}${path}`, {
       method,
-      headers,
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      headers: h,
+      body: rawBody ?? (body !== undefined ? JSON.stringify(body) : undefined),
+      signal: ctl.signal,
     });
-  } catch {
-    throw new Error("تعذّر الاتصال بالخادم");
-  }
-  let data = null;
-  try {
-    data = await res.json();
-  } catch {
-    /* empty body */
+  } catch (e) {
+    throw new Error(e?.name === "AbortError" ? "انتهت مهلة الاتصال بالخادم" : "تعذّر الاتصال بالخادم");
+  } finally {
+    clearTimeout(timer);
   }
   if (!res.ok) {
+    let data = null;
+    try {
+      data = await res.json();
+    } catch {
+      /* not json */
+    }
     const e = new Error(data?.error || `خطأ في الخادم (${res.status})`);
     e.status = res.status;
     e.data = data;
     throw e;
   }
-  return data;
+  return res;
+}
+
+async function call(path, opts) {
+  const res = await request(path, opts);
+  try {
+    return await res.json();
+  } catch {
+    return null; // empty body
+  }
 }
 
 const qs = (o) => {
@@ -60,6 +75,7 @@ const qs = (o) => {
 };
 
 export const flagUrl = (code) => `${BASE}/flags/${encodeURIComponent(code)}.svg`;
+export const mediaUrl = (id) => `${BASE}/media/${encodeURIComponent(id)}`;
 
 export const api = {
   // ---- game ----
@@ -86,25 +102,22 @@ export const api = {
   updateGroup: (id, b) => call(`/groups/${id}`, { method: "PUT", body: b, admin: true }),
   deleteGroup: (id) => call(`/groups/${id}`, { method: "DELETE", admin: true }),
   // download everything as a file: format = "js" | "txt" | "json"  -> Blob
-  exportFile: async (format) => {
-    const k = getAdminKey();
-    let res;
-    try {
-      res = await fetch(`${BASE}/export?format=${encodeURIComponent(format)}`, { headers: k ? { "x-admin-key": k } : {} });
-    } catch {
-      throw new Error("تعذّر الاتصال بالخادم");
-    }
-    if (!res.ok) {
-      let d = null;
-      try {
-        d = await res.json();
-      } catch {
-        /* not json */
-      }
-      throw new Error(d?.error || `خطأ في الخادم (${res.status})`);
-    }
-    return res.blob();
-  },
+  exportFile: async (format) =>
+    (await request(`/export?format=${encodeURIComponent(format)}`, { admin: true, timeout: 60000 })).blob(),
+  // bulk actions / import / media
+  bulkQuestions: (b) => call("/questions/bulk", { method: "POST", body: b, admin: true }),
+  importQuestions: (b) => call("/import", { method: "POST", body: b, admin: true, timeout: 120000 }),
+  uploadMedia: async (file) =>
+    (await request("/media", { method: "POST", rawBody: file, headers: { "Content-Type": file.type || "application/octet-stream" }, admin: true, timeout: 60000 })).json(),
+  // ---- results, reports, stats ----
+  logResult: (id, outcome, undo = false) => call("/stats/result", { method: "POST", body: { id, outcome, undo } }),
+  report: (b) => call("/reports", { method: "POST", body: b }),
+  statsOverview: (minAsked) => call(`/stats/overview${qs({ minAsked })}`, { admin: true }),
+  resetStats: () => call("/stats/reset", { method: "POST", body: {}, admin: true }),
+  reports: (status) => call(`/reports${qs({ status })}`, { admin: true }),
+  reportsCount: () => call("/reports/count", { admin: true }),
+  updateReport: (id, b) => call(`/reports/${id}`, { method: "PUT", body: b, admin: true }),
+  deleteReport: (id) => call(`/reports/${id}`, { method: "DELETE", admin: true }),
   flags: () => call("/flags"),
   putFlag: (code, svg) => call(`/flags/${encodeURIComponent(code)}`, { method: "PUT", body: { svg }, admin: true }),
   deleteFlag: (code) => call(`/flags/${encodeURIComponent(code)}`, { method: "DELETE", admin: true }),

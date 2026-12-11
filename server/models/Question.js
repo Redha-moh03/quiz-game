@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
+import { LEVELS } from "../lib/levels.js";
 
-export const LEVELS = [200, 400, 600];
+export { LEVELS };
 
 const questionSchema = new mongoose.Schema(
   {
@@ -8,8 +9,13 @@ const questionSchema = new mongoose.Schema(
     points: { type: Number, required: true, enum: LEVELS },
     q: { type: String, required: true, trim: true, maxlength: 600 },
     a: { type: String, required: true, trim: true, maxlength: 300 },
-    // optional flag code (public/flags/<img>.svg) — only used by the "flags" category
+    // optional flag code (served from /api/flags/<img>.svg)
     img: { type: String, trim: true, maxlength: 20 },
+    // optional uploaded picture (models/Media.js, served from /api/media/<media>)
+    media: { type: String, trim: true, match: /^[a-f0-9]{24}$/ },
+    // how the question performed in real games (routes/stats.js)
+    asked: { type: Number, default: 0, min: 0 },
+    correct: { type: Number, default: 0, min: 0 },
     source: { type: String, enum: ["seed", "user"], default: "user" },
   },
   { timestamps: true },

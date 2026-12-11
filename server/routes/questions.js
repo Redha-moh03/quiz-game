@@ -1,18 +1,22 @@
 import { Router } from "express";
-import mongoose from "mongoose";
 import Category from "../models/Category.js";
+import Media from "../models/Media.js";
 import Question, { LEVELS } from "../models/Question.js";
 import { requireAdmin } from "../middleware/admin.js";
+import { clean, isDup, validId, FLAG_CODE_RX as IMG, MEDIA_ID } from "../lib/util.js";
+import { dropIfOrphan } from "../lib/media.js";
 
 const router = Router();
-const clean = (v) => (typeof v === "string" ? v.trim() : "");
-const validId = mongoose.isValidObjectId;
-const IMG = /^[a-z0-9_-]{1,20}$/i;
-// duplicate-key error (MongoDB sends code 11000; some compatible servers only send a message)
-const isDup = (e) => e?.code === 11000 || /E11000|duplicate key|UNIQUE constraint/i.test(e?.message || "");
+
+// -> [status, message] when the picture id is unusable, otherwise null
+const checkMedia = async (id) => {
+  if (!MEDIA_ID.test(id)) return [400, "معرّف الصورة غير صالح"];
+  if (!(await Media.exists({ _id: id }))) return [404, "الصورة غير موجودة"];
+  return null;
+};
 
 // GET /api/questions?cats=messi,flags,...
-// -> { messi: { 200: [{id,q,a,img?}], 400: [...], 600: [...] }, ... }
+// -> { messi: { 200: [{id,q,a,img?,media?}], 400: [...], 600: [...] }, ... }
 // For categories in "secret" mode (yes/no) only { id, secret: true } is sent:
 // the word itself never reaches the main screen, only the player's phone (see routes/reveal.js).
 router.get("/", async (req, res, next) => {
@@ -37,7 +41,7 @@ router.get("/", async (req, res, next) => {
       out[r.categoryKey][r.points].push(
         secret.has(r.categoryKey)
           ? { id, secret: true }
-          : { id, q: r.q, a: r.a, ...(r.img && { img: r.img }) },
+          : { id, q: r.q, a: r.a, ...(r.img && { img: r.img }), ...(r.media && { media: r.media }) },
       );
     }
     res.set("Cache-Control", "no-store"); // edits made in the admin page must show up immediately
@@ -74,7 +78,7 @@ router.get("/admin", requireAdmin, async (req, res, next) => {
   }
 });
 
-// POST /api/questions  { categoryId, points, q, a, img? }
+// POST /api/questions  { categoryId, points, q, a, img?, media? }
 router.post("/", requireAdmin, async (req, res, next) => {
   try {
     const categoryKey = clean(req.body?.categoryId ?? req.body?.categoryKey);
@@ -82,6 +86,7 @@ router.post("/", requireAdmin, async (req, res, next) => {
     const q = clean(req.body?.q);
     const a = clean(req.body?.a);
     const img = clean(req.body?.img);
+    const media = clean(req.body?.media);
 
     if (!LEVELS.includes(points))
       return res.status(400).json({ error: "المستوى يجب أن يكون 200 أو 400 أو 600" });
@@ -92,10 +97,14 @@ router.post("/", requireAdmin, async (req, res, next) => {
 
     if (!(await Category.exists({ key: categoryKey })))
       return res.status(404).json({ error: "الفئة غير موجودة" });
+    if (media) {
+      const bad = await checkMedia(media);
+      if (bad) return res.status(bad[0]).json({ error: bad[1] });
+    }
 
     let doc;
     try {
-      doc = await Question.create({ categoryKey, points, q, a, ...(img && { img }), source: "user" });
+      doc = await Question.create({ categoryKey, points, q, a, ...(img && { img }), ...(media && { media }), source: "user" });
     } catch (e) {
       if (isDup(e))
         return res.status(409).json({ error: "هذا السؤال موجود مسبقاً في نفس الفئة والمستوى" });
@@ -107,7 +116,56 @@ router.post("/", requireAdmin, async (req, res, next) => {
   }
 });
 
-// PUT /api/questions/:id  { q?, a?, points?, categoryKey?, img? }
+// POST /api/questions/bulk  { action: "delete", ids }
+//                           { action: "move",   ids, points?, categoryKey? }   (max 500 ids)
+router.post("/bulk", requireAdmin, async (req, res, next) => {
+  try {
+    const b = req.body || {};
+    const ids = [...new Set((Array.isArray(b.ids) ? b.ids : []).map(String))].filter(validId).slice(0, 500);
+    if (!ids.length) return res.status(400).json({ error: "لم يتم تحديد أي سؤال" });
+
+    if (b.action === "delete") {
+      const rows = await Question.find({ _id: { $in: ids } }, { media: 1 }).lean();
+      const r = await Question.deleteMany({ _id: { $in: ids } });
+      await Promise.all([...new Set(rows.map((x) => x.media).filter(Boolean))].map(dropIfOrphan));
+      return res.json({ ok: true, deleted: r.deletedCount });
+    }
+
+    if (b.action === "move") {
+      const $set = {};
+      if (b.points !== undefined && b.points !== "") {
+        const p = Number(b.points);
+        if (!LEVELS.includes(p)) return res.status(400).json({ error: "المستوى يجب أن يكون 200 أو 400 أو 600" });
+        $set.points = p;
+      }
+      if (b.categoryKey) {
+        const k = clean(b.categoryKey);
+        if (!(await Category.exists({ key: k }))) return res.status(404).json({ error: "الفئة غير موجودة" });
+        $set.categoryKey = k;
+      }
+      if (!Object.keys($set).length) return res.status(400).json({ error: "حدد المستوى أو الفئة الجديدة" });
+
+      // one by one: a question that would collide with an existing one is skipped instead of failing the whole batch
+      let moved = 0;
+      let duplicates = 0;
+      for (const id of ids) {
+        try {
+          moved += (await Question.updateOne({ _id: id }, { $set })).matchedCount;
+        } catch (e) {
+          if (!isDup(e)) throw e;
+          duplicates++;
+        }
+      }
+      return res.json({ ok: true, moved, duplicates });
+    }
+
+    res.status(400).json({ error: "الإجراء يجب أن يكون move أو delete" });
+  } catch (e) {
+    next(e);
+  }
+});
+
+// PUT /api/questions/:id  { q?, a?, points?, categoryKey?, img?, media? }
 // e.g. move a question from 200 to 600:  PUT { "points": 600 }
 router.put("/:id", requireAdmin, async (req, res, next) => {
   try {
@@ -143,6 +201,18 @@ router.put("/:id", requireAdmin, async (req, res, next) => {
       else $set.img = img;
     }
 
+    let oldMedia = null;
+    if ("media" in b) {
+      const media = clean(b.media);
+      oldMedia = (await Question.findById(req.params.id, { media: 1 }).lean())?.media;
+      if (!media) $unset.media = "";
+      else {
+        const bad = await checkMedia(media);
+        if (bad) return res.status(bad[0]).json({ error: bad[1] });
+        $set.media = media;
+      }
+    }
+
     const update = {
       ...(Object.keys($set).length && { $set }),
       ...(Object.keys($unset).length && { $unset }),
@@ -151,6 +221,7 @@ router.put("/:id", requireAdmin, async (req, res, next) => {
 
     const doc = await Question.findByIdAndUpdate(req.params.id, update, { new: true, runValidators: true });
     if (!doc) return res.status(404).json({ error: "السؤال غير موجود" });
+    if (oldMedia && oldMedia !== doc.media) await dropIfOrphan(oldMedia);
     res.json(doc);
   } catch (e) {
     if (isDup(e))
@@ -165,6 +236,7 @@ router.delete("/:id", requireAdmin, async (req, res, next) => {
     if (!validId(req.params.id)) return res.status(400).json({ error: "معرّف غير صالح" });
     const doc = await Question.findByIdAndDelete(req.params.id);
     if (!doc) return res.status(404).json({ error: "السؤال غير موجود" });
+    await dropIfOrphan(doc.media);
     res.json({ ok: true });
   } catch (e) {
     next(e);

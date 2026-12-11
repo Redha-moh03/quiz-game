@@ -62,7 +62,7 @@ router.get("/:token/answer", limit(120), async (req, res, next) => {
     if (!r) return;
     const q = await Question.findById(r.questionId).lean();
     if (!q) return res.status(404).json({ error: "السؤال غير موجود" });
-    res.json({ q: q.q, a: q.a, ...(q.img && { img: q.img }) });
+    res.json({ q: q.q, a: q.a, ...(q.img && { img: q.img }), ...(q.media && { media: q.media }) });
   } catch (e) {
     next(e);
   }
