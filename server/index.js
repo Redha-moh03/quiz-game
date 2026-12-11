@@ -15,6 +15,7 @@ import groupsRouter from "./routes/groups.js";
 import questionsRouter from "./routes/questions.js";
 import flagsRouter from "./routes/flags.js";
 import revealRouter from "./routes/reveal.js";
+import exportRouter from "./routes/export.js";
 import { requireAdmin } from "./middleware/admin.js";
 
 const { MONGODB_URI, PORT = 5000, CLIENT_ORIGIN = "", ADMIN_KEY, PUBLIC_URL = "", TRUST_PROXY } = process.env;
@@ -43,6 +44,7 @@ app.use("/api/categories", categoriesRouter);
 app.use("/api/groups", groupsRouter);
 app.use("/api/questions", questionsRouter);
 app.use("/api/reveal", revealRouter);
+app.use("/api/export", exportRouter);
 app.use("/api", (_req, res) => res.status(404).json({ error: "المسار غير موجود" }));
 
 // Optional: if you ran `npm run build` in the repo root, serve the built game too

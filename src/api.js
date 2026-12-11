@@ -85,6 +85,26 @@ export const api = {
   addGroup: (b) => call("/groups", { method: "POST", body: b, admin: true }),
   updateGroup: (id, b) => call(`/groups/${id}`, { method: "PUT", body: b, admin: true }),
   deleteGroup: (id) => call(`/groups/${id}`, { method: "DELETE", admin: true }),
+  // download everything as a file: format = "js" | "txt" | "json"  -> Blob
+  exportFile: async (format) => {
+    const k = getAdminKey();
+    let res;
+    try {
+      res = await fetch(`${BASE}/export?format=${encodeURIComponent(format)}`, { headers: k ? { "x-admin-key": k } : {} });
+    } catch {
+      throw new Error("تعذّر الاتصال بالخادم");
+    }
+    if (!res.ok) {
+      let d = null;
+      try {
+        d = await res.json();
+      } catch {
+        /* not json */
+      }
+      throw new Error(d?.error || `خطأ في الخادم (${res.status})`);
+    }
+    return res.blob();
+  },
   flags: () => call("/flags"),
   putFlag: (code, svg) => call(`/flags/${encodeURIComponent(code)}`, { method: "PUT", body: { svg }, admin: true }),
   deleteFlag: (code) => call(`/flags/${encodeURIComponent(code)}`, { method: "DELETE", admin: true }),
