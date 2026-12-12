@@ -1,108 +1,139 @@
-# Arabic Jeopardy (تحدي الفرق)
+# تحدي الفرق — Arabic Jeopardy
 
-```text
-Everything (questions, categories, groups, flags) now lives in MongoDB.
-The game, the admin page and the phone "secret word" page are all served by the same React app.
+A team quiz game in Arabic, built with React, Express and MongoDB. One app serves the game, the admin page and the phone "secret word" page.
+
+## Requirements
+
+- Node.js 18.11 or newer
+- MongoDB (local, or a MongoDB Atlas cluster)
+
+## Setup
+
+```bash
+npm install
+cd server
+npm install
+cp .env.example .env
 ```
 
-## FIRST-TIME SETUP
+Fill in `server/.env`:
 
-```text
-1) npm install                       (root)
-   cd server && npm install          (server)
+| Variable        | Purpose                                                               |
+| --------------- | --------------------------------------------------------------------- |
+| `MONGODB_URI`   | Your database connection string                                       |
+| `PORT`          | API port (default `5000`)                                             |
+| `ADMIN_KEY`     | Admin page password. **Required** if the server is on the internet    |
+| `PUBLIC_URL`    | Address phones open from the QR code, e.g. `http://192.168.1.20:5173` |
+| `CLIENT_ORIGIN` | Allowed browser origins, comma separated. Empty allows all            |
+| `TRUST_PROXY`   | Set to `1` behind a reverse proxy                                     |
 
-2) cp server/.env.example server/.env   and fill it in:
-     MONGODB_URI  your database
-     ADMIN_KEY    password for the admin page (REQUIRED if the server is on the internet)
-     PUBLIC_URL   address phones open for the yes/no QR code, e.g. http://192.168.1.20:5173
+A new database starts empty. Add groups, categories, questions and flags in the admin page, or import questions from a CSV or JSON file. A category needs at least one question at 200, 400 and 600 to be playable.
 
-3) Database (only once, if you already ran "npm run seed" before):
-     cd server
-     npm run migrate:v2     groups + "secret" mode for the yesno category
-     npm run seed:flags     copies public/flags/*.svg into the database
-   Fresh database? run  npm run seed  first, then the two commands above.
+## Running
 
-   After seed:flags worked you can delete the public/flags folder.
-   NEVER run "npm run seed -- --reset" again: it wipes everything you edited in the admin page.
+```bash
+# Terminal 1: API on port 5000
+cd server
+npm run dev
+
+# Terminal 2: game on port 5173
+npm run dev
 ```
 
-## RUNNING
+| Page          | What it does                                   |
+| ------------- | ---------------------------------------------- |
+| `#/`          | The game                                       |
+| `#/admin`     | Manage questions, categories, groups and flags |
+| `#/w/<token>` | The secret word, opened on a player's phone    |
+
+## How to play
+
+- 2 to 4 teams, 4 to 10 categories (default 6).
+- Question levels are 200, 400 and 600, with 20, 50 and 80 seconds by default.
+- Other teams can steal a question.
+- Each team can swap a question once per game.
+- Each team can use **✨ double points** once per game. It doubles the score only if the team on turn answers correctly.
+
+### Optional rules (⚙️ on the setup screen)
+
+| Rule             | Options                                                                               |
+| ---------------- | ------------------------------------------------------------------------------------- |
+| Own questions    | Each team gets its own board (on by default)                                          |
+| Half-point steal | A stolen question is worth half                                                       |
+| Wrong answer     | No penalty, lose half, or lose full points                                            |
+| Hidden tile      | Off, 🔥 double points, or 🎲 wager (bet from 100 up to your score, minimum limit 600) |
+| Time per level   | 5 to 300 seconds                                                                      |
+
+### After the board
+
+- **🎯 Final round:** every team bets before seeing a 600-level question. The maximum bet is the team's score, or 200 if the score is lower. A correct answer wins the bet, a wrong one loses it.
+- **⚡ Tiebreaker:** shown when the top score is tied. The fastest correct team gets 100 points.
+- **🔁 Rematch:** same teams, categories and rules, with new questions.
+
+### Keyboard shortcuts
+
+| Key               | Action                               |
+| ----------------- | ------------------------------------ |
+| `Space` / `Enter` | Show the answer                      |
+| `P`               | Pause or resume                      |
+| `1`–`4`           | That team answered correctly         |
+| `Shift` + `1`–`4` | That team answered wrong             |
+| `0`               | Nobody answered                      |
+| `Esc`             | Go back (before the answer is shown) |
+
+## Secret word (yes / no)
+
+Set a category's mode to **سرّي (QR)** in the admin page. The screen then shows a QR code instead of the word. The answering player scans it and taps to show the word, which starts the timer. The phone must be able to reach `PUBLIC_URL`.
+
+## Admin page
+
+- **Pictures and audio:** attach one file to a question, up to 3 MB (PNG, JPG, WEBP, GIF, MP3, WAV, OGG, M4A).
+- **Import:** CSV (`category, points, question, answer, img`) or an exported JSON file, with a preview. Duplicates are skipped.
+- **Export:** download the questions as `js`, `txt` or `json`.
+- **Bulk actions:** move or delete several questions at once.
+- **Statistics:** success rate per level and category, with suggestions for questions that are too easy or too hard.
+- **Reports:** review questions that players flagged with 🚩.
+
+## Project structure
 
 ```text
-Terminal 1:  cd server && npm run dev        (API on :5000)
-Terminal 2:  npm run dev                     (game on :5173, also reachable from your phone via http://<your-ip>:5173)
-
-Pages
-  #/            the game
-  #/admin       edit questions / categories / groups / flags
-  #/w/<token>   what a player sees after scanning the yes/no QR code
+src/
+  App.jsx        connects the pieces
+  game/          game logic: reducer, rules, scoring, picking
+  hooks/         open question, loading, used questions
+  screens/       Setup, Board, End, FinalRound
+  components/    shared UI
+  admin/         admin page tabs
+server/
+  models/        MongoDB schemas
+  routes/        API endpoints
+  lib/           helpers
+  scripts/       backup and maintenance
+test/            frontend game tests
+server/test/     server tests
 ```
 
-## YES / NO CATEGORY (secret word)
+## Tests
 
-```text
-When the "yesno" tile is opened, the screen shows a QR code instead of the word.
-The player who is answering scans it with his phone and taps "show the word";
-the timer starts at that moment. The word is never sent to the main screen.
-Any category can use this: Admin > Categories > mode = "سرّي (QR)".
-The phone must be able to reach the address in PUBLIC_URL (same Wi-Fi, or your deployed domain).
+```bash
+npm test
 ```
 
-## GAME RULES (setup screen > ⚙️ قواعد اللعبة)
+## Deploy
 
-```text
-  number of categories   4 to 10
-  own questions          each team gets its own board (on by default)
-  half-points steal      optional
-  swap question          once per team per game
-  seconds per level      200 / 400 / 600 each has its own time
-  wrong answer           no penalty, half, or full points are taken from the team that answers wrong
-                         (✗ on the answer screen; the other teams can still steal, Shift+1..4 on the keyboard)
-  hidden tile            one random tile per game that looks like the others:
-                           🔥 double points   or   🎲 wager (the team on turn bets 100..max(600, its score)
-                           before it sees the question; right = +bet, wrong = -bet)
-The rules are remembered for the next game. "🔁 Rematch" on the end screen keeps teams, categories and rules and
-draws new questions.
+```bash
+npm run build        # creates dist/
+cd server
+npm start            # serves the API and dist/ on one port
 ```
 
-## QUESTION PICTURES, IMPORT, STATS, REPORTS (admin page)
+Set `PUBLIC_URL` to your domain, use a long `ADMIN_KEY`, and set `TRUST_PROXY=1` behind a proxy.
 
-```text
-  🖼️ pictures      each question can have an uploaded picture (png / jpg / webp / gif, max 3 MB) stored in
-                   MongoDB, in addition to the flag code. Audio can be added the same way later (models/Media.js).
-  استيراد          CSV (category, points, question, answer, img) or the JSON made by "export JSON".
-                   It shows a preview first and skips questions that already exist in the category.
-  bulk actions     tick questions in the list, then move them to another level / category, or delete them.
-  الإحصائيات       every closed question is counted (asked / answered right). The tab shows the success rate per
-                   level and category and suggests moving questions that are too easy / too hard for their level.
-  البلاغات         "🚩 إبلاغ" on the answer screen flags a question; reports are merged and listed in the admin page.
-No migration is needed: the new fields are created on first use.
+## Backup
+
+```bash
+cd server
+npm run backup       # server/backups/backup-<date>.json
 ```
 
-## CODE MAP
-
-```text
-  src/App.jsx            wires the pieces together (about 130 lines)
-  src/game/              pure game logic: reducer, rules, scoring, question timer, picking  (unit tested)
-  src/hooks/             useQuestion (open question + timer + secret word), useBootstrap, useUsedQuestions, ...
-  src/screens/           Setup, Board, End
-  src/components/        RulesPanel, ChosenBar, ReportBox, Toast
-  src/admin/             one file per admin tab (questions, import, stats, reports, categories, groups, flags)
-  server/lib/            pure helpers (import planning, difficulty review, text normalising)  (unit tested)
-  npm test               runs all unit tests (Node 18+, no extra packages)
-```
-
-## DEPLOY
-
-```text
-npm run build           (root)  -> dist/
-cd server && npm start         -> serves the API and dist/ together on one port
-Set PUBLIC_URL to your domain, ADMIN_KEY to something long, TRUST_PROXY=1 behind a proxy.
-```
-
-## BACKUP
-
-```text
-cd server && npm run backup     -> server/backups/backup-<date>.json
-```
-
+The backup contains categories, groups, questions and flags. It does **not** include uploaded pictures or audio, so back up the database itself to keep those.

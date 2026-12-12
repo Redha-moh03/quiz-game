@@ -8,10 +8,6 @@
     "dev": "node --watch index.js",
     "start": "node index.js",
     "test": "node --test",
-    "seed": "node scripts/seed.js",
-    "seed:dry": "node scripts/seed.js --dry",
-    "seed:flags": "node scripts/seed-flags.js",
-    "migrate:v2": "node scripts/migrate-v2.js",
     "backup": "node scripts/backup.js"
   },
   "dependencies": {
