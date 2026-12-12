@@ -1,0 +1,374 @@
+From 33789fc52148ec1da96df96d08d87f6e0b3cf804 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 12 Dec 2026 20:58:52 +0000
+Subject: [PATCH] Final betting round, tiebreaker, double-points lifeline,
+ audio questions
+
+---
+ server/models/Media.js       |  2 +-
+ server/routes/media.js       | 16 ++++++-
+ src/App.jsx                  |  2 +-
+ src/QuestionModal.jsx        | 10 +++-
+ src/admin/MediaField.jsx     | 11 +++--
+ src/components/MediaView.jsx |  8 ++++
+ src/game/persist.js          |  1 +
+ src/game/question.js         |  2 +
+ src/game/reducer.js          |  8 ++--
+ src/hooks/useQuestion.js     |  7 ++-
+ src/screens/End.jsx          |  5 +-
+ src/screens/FinalRound.jsx   | 89 ++++++++++++++++++++++++++++++++++++
+ 12 files changed, 144 insertions(+), 17 deletions(-)
+ create mode 100644 src/components/MediaView.jsx
+ create mode 100644 src/screens/FinalRound.jsx
+
+diff --git a/server/models/Media.js b/server/models/Media.js
+index 0a6041c..56658ed 100644
+--- a/server/models/Media.js
++++ b/server/models/Media.js
+@@ -4,7 +4,7 @@ import mongoose from "mongoose";
+ // Served by GET /api/media/<id>. `kind` is there so audio can be added later.
+ const mediaSchema = new mongoose.Schema(
+   {
+-    kind: { type: String, enum: ["image"], default: "image" },
++    kind: { type: String, enum: ["image", "audio"], default: "image" },
+     mime: { type: String, required: true },
+     data: { type: Buffer, required: true },
+     size: { type: Number, default: 0 },
+diff --git a/server/routes/media.js b/server/routes/media.js
+index 8e5c0d0..9caf9a3 100644
+--- a/server/routes/media.js
++++ b/server/routes/media.js
+@@ -15,6 +15,10 @@ function sniff(b) {
+   if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return "image/jpeg";
+   if (b.toString("latin1", 0, 4) === "GIF8") return "image/gif";
+   if (b.toString("latin1", 0, 4) === "RIFF" && b.toString("latin1", 8, 12) === "WEBP") return "image/webp";
++  if (b.toString("latin1", 0, 4) === "RIFF" && b.toString("latin1", 8, 12) === "WAVE") return "audio/wav";
++  if (b.toString("latin1", 0, 4) === "OggS") return "audio/ogg";
++  if (b.toString("latin1", 4, 8) === "ftyp") return "audio/mp4";
++  if (b.toString("latin1", 0, 3) === "ID3" || (b[0] === 0xff && (b[1] & 0xe0) === 0xe0)) return "audio/mpeg";
+   return null;
+ }
+ 
+@@ -23,8 +27,8 @@ router.post("/", requireAdmin, limit(60), express.raw({ type: () => true, limit:
+   try {
+     const buf = Buffer.isBuffer(req.body) ? req.body : null;
+     const mime = buf && sniff(buf);
+-    if (!mime) return res.status(400).json({ error: "الملف ليس صورة مدعومة (PNG / JPG / WEBP / GIF)" });
+-    const doc = await Media.create({ kind: "image", mime, data: buf, size: buf.length });
++    if (!mime) return res.status(400).json({ error: "الملف غير مدعوم (PNG / JPG / WEBP / GIF / MP3 / WAV / OGG / M4A)" });
++    const doc = await Media.create({ kind: mime.split("/")[0], mime, data: buf, size: buf.length });
+     res.status(201).json({ id: String(doc._id) });
+   } catch (e) {
+     next(e);
+@@ -43,6 +47,14 @@ router.get("/:id", async (req, res, next) => {
+       "X-Content-Type-Options": "nosniff",
+       "Content-Security-Policy": "default-src 'none'; sandbox",
+     });
++    // iPhone / Safari only play sound if the server answers byte ranges
++    res.set("Accept-Ranges", "bytes");
++    const range = req.range(m.data.length);
++    if (Array.isArray(range) && range.type === "bytes") {
++      const { start, end } = range[0];
++      res.status(206).set("Content-Range", `bytes ${start}-${end}/${m.data.length}`);
++      return res.send(m.data.subarray(start, end + 1));
++    }
+     res.send(m.data);
+   } catch (e) {
+     next(e);
+diff --git a/src/App.jsx b/src/App.jsx
+index 044e379..a576d6a 100644
+--- a/src/App.jsx
++++ b/src/App.jsx
+@@ -146,7 +146,7 @@ export default function App() {
+       {game.phase === "board" && (
+         <Board game={game} dispatch={dispatch} catMap={catMap} q={q} config={boot.config} muted={muted} onUndo={undo} onMute={toggleMute} onEnd={endGame} />
+       )}
+-      {game.phase === "end" && <End game={game} catMap={catMap} busy={busy} onNew={newGame} onRematch={() => begin("REMATCH")} onUndo={undo} />}
++      {game.phase === "end" && <End game={game} dispatch={dispatch} used={used} catMap={catMap} busy={busy} onNew={newGame} onRematch={() => begin("REMATCH")} onUndo={undo} />}
+       <Toast toast={toast} />
+     </>
+   );
+diff --git a/src/QuestionModal.jsx b/src/QuestionModal.jsx
+index 44033d8..daf2992 100644
+--- a/src/QuestionModal.jsx
++++ b/src/QuestionModal.jsx
+@@ -1,6 +1,7 @@
+ import { useEffect, useState } from "react";
+ import { QRCodeSVG } from "qrcode.react";
+-import { flagUrl, mediaUrl } from "./api.js";
++import { flagUrl } from "./api.js";
++import MediaView from "./components/MediaView.jsx";
+ import ReportBox from "./components/ReportBox.jsx";
+ import { fitSize } from "./game/fit.js";
+ 
+@@ -102,6 +103,11 @@ export default function QuestionModal({ q, cat, names, penaltyPct, qrUrl, qrIsLo
+           <button className="btn alt sm" onClick={click(q.swap)}>🔄 تبديل السؤال (مرة لكل فريق)</button>
+         )}
+ 
++        {!answer && !wagering && q.canDouble && (
++          <button className="btn alt sm" onClick={click(q.double)}>✨ ضعف النقاط (مرة لكل فريق)</button>
++        )}
++        {cur.doubled && <p className="badge">✨ نقاط {names[cur.turn]} مضاعفة</p>}
++
+         {wagering ? (
+           <WagerStep name={names[cur.turn]} score={scores[cur.turn]} onWager={q.setWager} />
+         ) : hidden ? (
+@@ -143,7 +149,7 @@ export default function QuestionModal({ q, cat, names, penaltyPct, qrUrl, qrIsLo
+         ) : (
+           <>
+             <h2 style={{ fontSize: fitSize(cur.q) }}>{cur.q}</h2>
+-            {cur.media && <img className="qimg" src={mediaUrl(cur.media)} alt="" />}
++            {cur.media && <MediaView key={cur.media} id={cur.media} className="qimg" />}
+             {cur.img && <img className="flag" src={flagUrl(cur.img)} alt="" />}
+           </>
+         )}
+diff --git a/src/admin/MediaField.jsx b/src/admin/MediaField.jsx
+index 3cf8e3e..35aa14b 100644
+--- a/src/admin/MediaField.jsx
++++ b/src/admin/MediaField.jsx
+@@ -1,5 +1,6 @@
++import MediaView from "../components/MediaView.jsx";
+ import { useState } from "react";
+-import { api, mediaUrl } from "../api.js";
++import { api } from "../api.js";
+ 
+ const MAX_BYTES = 3 * 1024 * 1024;
+ 
+@@ -11,7 +12,7 @@ export default function MediaField({ value, onChange, say }) {
+     const file = e.target.files?.[0];
+     e.target.value = "";
+     if (!file) return;
+-    if (file.size > MAX_BYTES) return say("الصورة أكبر من 3MB", true);
++    if (file.size > MAX_BYTES) return say("الملف أكبر من 3MB", true);
+     setBusy(true);
+     try {
+       onChange((await api.uploadMedia(file)).id);
+@@ -24,10 +25,10 @@ export default function MediaField({ value, onChange, say }) {
+ 
+   return (
+     <span className="media">
+-      {value && <img className="thumb" src={mediaUrl(value)} alt="" />}
++      {value && <MediaView key={value} id={value} className="thumb" />}
+       <label className="btn alt sm">
+-        {busy ? "…" : value ? "🖼️ تغيير" : "🖼️ صورة"}
+-        <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden onChange={pick} />
++        {busy ? "…" : value ? "🖼️ تغيير" : "🖼️ صورة / 🔊 صوت"}
++        <input type="file" accept="image/png,image/jpeg,image/webp,image/gif,audio/*" hidden onChange={pick} />
+       </label>
+       {value && (
+         <button type="button" className="link" onClick={() => onChange("")}>
+diff --git a/src/components/MediaView.jsx b/src/components/MediaView.jsx
+new file mode 100644
+index 0000000..23df8a2
+--- /dev/null
++++ b/src/components/MediaView.jsx
+@@ -0,0 +1,8 @@
++import { useState } from "react";
++import { mediaUrl } from "../api.js";
++
++// an uploaded file is a picture or a sound: try the picture first, fall back to a player
++export default function MediaView({ id, className }) {
++  const [audio, setAudio] = useState(false);
++  return audio ? <audio controls src={mediaUrl(id)} /> : <img className={className} src={mediaUrl(id)} alt="" onError={() => setAudio(true)} />;
++}
+diff --git a/src/game/persist.js b/src/game/persist.js
+index b977e77..b10abf1 100644
+--- a/src/game/persist.js
++++ b/src/game/persist.js
+@@ -28,6 +28,7 @@ export function readSavedGame(categories) {
+     done: Array.isArray(s.done) ? s.done : [],
+     log: (Array.isArray(s.log) ? s.log : []).map((e) => upgradeEntry(e, s.names.length)),
+     bonusKey: s.bonusKey || null,
++    finalDone: s.finalDone === true,
+     swaps: Array.isArray(s.swaps) ? s.swaps : [],
+   };
+ }
+diff --git a/src/game/question.js b/src/game/question.js
+index aafe54e..9ec704d 100644
+--- a/src/game/question.js
++++ b/src/game/question.js
+@@ -55,6 +55,8 @@ export function questionReducer(cur, a) {
+     case "ANSWER":
+       if (cur.phase === "answer" || cur.phase === "wager") return cur;
+       return { ...cur, ...(a.data || {}), phase: "answer", remaining: timeLeftMs(cur, a.now), endsAt: null, paused: false };
++    case "DOUBLE":
++      return { ...cur, doubled: true };
+     case "MISS":
+       return cur.missed.includes(a.team) ? cur : { ...cur, missed: [...cur.missed, a.team] };
+     default:
+diff --git a/src/game/reducer.js b/src/game/reducer.js
+index daeaaea..120afc1 100644
+--- a/src/game/reducer.js
++++ b/src/game/reducer.js
+@@ -20,7 +20,7 @@ export function initialGame() {
+ }
+ 
+ // a new round with the same teams: scores / board cleared
+-const fresh = (s, patch) => ({ ...s, scores: zeros(s.names.length), turn: 0, done: [], log: [], swaps: [], ...patch });
++const fresh = (s, patch) => ({ ...s, scores: zeros(s.names.length), turn: 0, done: [], log: [], swaps: [], finalDone: false, ...patch });
+ 
+ // The whole game as one pure function. Open-question state lives in game/question.js.
+ export function gameReducer(s, a) {
+@@ -48,6 +48,8 @@ export function gameReducer(s, a) {
+       return { ...s, scores: s.scores.map((v, i) => (i === a.i ? v + a.delta : v)) };
+     case "SWAP":
+       return { ...s, swaps: [...(s.swaps || []), a.team] };
++    case "FINAL":
++      return { ...s, scores: s.scores.map((v, i) => v + a.deltas[i]), finalDone: s.finalDone || a.final };
+     case "END":
+       return { ...s, phase: "end" };
+     case "FINISH": {
+@@ -81,6 +83,6 @@ export function gameReducer(s, a) {
+ }
+ 
+ // what is written to localStorage so a refresh does not lose the game
+-export const persistable = ({ phase, rules, names, chosen, scores, turn, done, log, bonusKey, swaps }) => ({
+-  phase, rules, names, chosen, scores, turn, done, log, bonusKey, swaps,
++export const persistable = ({ phase, rules, names, chosen, scores, turn, done, log, bonusKey, swaps, finalDone }) => ({
++  phase, rules, names, chosen, scores, turn, done, log, bonusKey, swaps, finalDone,
+ });
+diff --git a/src/hooks/useQuestion.js b/src/hooks/useQuestion.js
+index abc0c75..a8e3588 100644
+--- a/src/hooks/useQuestion.js
++++ b/src/hooks/useQuestion.js
+@@ -97,9 +97,10 @@ export function useQuestion({ game, dispatch: gameDispatch, questions, used, onF
+     });
+     if (rules.halfSteal && cur.bonus !== "wager" && winner != null && winner !== cur.turn)
+       deltas[winner] = Math.round(deltas[winner] / 2);
++    if (cur.doubled && winner === cur.turn) deltas[winner] *= 2;
+     if (cur.id) used.commit(cur.id);
+     seq.current++;
+-    onFinish({ key: tileKey(rules.ownBoards, cur.turn, cur.cat, cur.level.points), qid: cur.id, cat: cur.cat, pts: cur.level.points, deltas, outcome: winner == null ? "missed" : "correct" });
++    onFinish({ ...(cur.doubled && { doubled: cur.turn }), key: tileKey(rules.ownBoards, cur.turn, cur.cat, cur.level.points), qid: cur.id, cat: cur.cat, pts: cur.level.points, deltas, outcome: winner == null ? "missed" : "correct" });
+     dispatch({ type: "CLOSE" });
+   };
+ 
+@@ -118,7 +119,9 @@ export function useQuestion({ game, dispatch: gameDispatch, questions, used, onF
+     scores,
+     open,
+     retry: () => open(cur.cat, cur.level),
+-    canSwap: Boolean(cur?.id) && !(game.swaps || []).includes(cur?.turn),
++    canDouble: Boolean(cur?.id) && !cur.bonus && !cur.doubled && !game.log.some((e) => e.doubled === cur.turn),
++    double: () => dispatch({ type: "DOUBLE" }),
++    canSwap: !cur?.doubled && Boolean(cur?.id) && !(game.swaps || []).includes(cur?.turn),
+     swap: () => {
+       gameDispatch({ type: "SWAP", team: cur.turn });
+       open(cur.cat, cur.level);
+diff --git a/src/screens/End.jsx b/src/screens/End.jsx
+index 0f0898f..1afe942 100644
+--- a/src/screens/End.jsx
++++ b/src/screens/End.jsx
+@@ -1,4 +1,6 @@
+-export default function End({ game, catMap, busy, onNew, onRematch, onUndo }) {
++import FinalRound from "./FinalRound.jsx";
++
++export default function End({ game, dispatch, used, catMap, busy, onNew, onRematch, onUndo }) {
+   const { names, scores, log } = game;
+   const max = Math.max(...scores);
+   const winners = names.filter((_, i) => scores[i] === max);
+@@ -20,6 +22,7 @@ export default function End({ game, catMap, busy, onNew, onRematch, onUndo }) {
+         </p>
+       ))}
+       {names.map((n, i) => best(i) && <p key={i} className="hint">⭐ أفضل فئة لـ {n}: {best(i)}</p>)}
++      <FinalRound game={game} dispatch={dispatch} used={used} />
+       <div className="row">
+         <button className="btn" disabled={busy} onClick={onRematch}>
+           🔁 إعادة بنفس الفرق والفئات
+diff --git a/src/screens/FinalRound.jsx b/src/screens/FinalRound.jsx
+new file mode 100644
+index 0000000..639da17
+--- /dev/null
++++ b/src/screens/FinalRound.jsx
+@@ -0,0 +1,89 @@
++import { useState } from "react";
++import { api } from "../api.js";
++import MediaView from "../components/MediaView.jsx";
++import { pickQuestion } from "../game/picks.js";
++
++// after the board: one betting round for everyone, and sudden death while the top score is tied
++export default function FinalRound({ game, dispatch, used }) {
++  const { names, scores, chosen, finalDone } = game;
++  const top = Math.max(...scores);
++  const tied = names.map((_, i) => i).filter((i) => scores[i] === top);
++  const [r, setR] = useState(null); // { final, teams, q, bets, right, step }
++  const [error, setError] = useState("");
++
++  const start = async (final) => {
++    setError("");
++    try {
++      const all = await api.questions(chosen);
++      const pool = Object.values(all).flatMap((c) => c[600]).filter((x) => !x.secret);
++      const { item } = pickQuestion(pool, used.exclude());
++      if (!item) return setError("لا يوجد سؤال مناسب");
++      used.commit(item.id);
++      const teams = final ? names.map((_, i) => i) : tied;
++      setR({ final, teams, q: item, bets: {}, right: [], step: final ? "bet" : "question" });
++    } catch (e) {
++      setError(e.message);
++    }
++  };
++
++  const max = (i) => Math.max(200, scores[i]);
++  const bet = (i) => (r.final ? Math.min(max(i), Math.max(0, Math.round(Number(r.bets[i]) || 0))) : 100);
++  const done = () => {
++    const deltas = names.map((_, i) => (!r.teams.includes(i) ? 0 : r.right.includes(i) ? bet(i) : r.final ? -bet(i) : 0));
++    dispatch({ type: "FINAL", deltas, final: r.final });
++    setR(null);
++  };
++  const mark = (i) =>
++    setR({ ...r, right: r.right.includes(i) ? r.right.filter((x) => x !== i) : r.final ? [...r.right, i] : [i] });
++
++  if (!r)
++    return (
++      <>
++        {error && <div className="err">{error}</div>}
++        <div className="row">
++          {!finalDone && <button className="btn" onClick={() => start(true)}>🎯 الجولة الأخيرة (رهان)</button>}
++          {tied.length > 1 && <button className="btn" onClick={() => start(false)}>⚡ سؤال كسر التعادل</button>}
++        </div>
++      </>
++    );
++
++  return (
++    <div className="modal" role="dialog" aria-modal="true">
++      <div className="card">
++        {r.step === "bet" ? (
++          <>
++            <h2>🎯 ضعوا رهاناتكم قبل ظهور السؤال</h2>
++            {r.teams.map((i) => (
++              <label key={i} className="row">
++                {names[i]} (حتى {max(i)})
++                <input type="number" min={0} max={max(i)} step={50} value={r.bets[i] ?? ""} onChange={(e) => setR({ ...r, bets: { ...r.bets, [i]: e.target.value } })} />
++              </label>
++            ))}
++            <button className="btn" onClick={() => setR({ ...r, step: "question" })}>أظهر السؤال</button>
++          </>
++        ) : (
++          <>
++            <h2>{r.q.q}</h2>
++            {r.q.media && <MediaView id={r.q.media} className="qimg" />}
++            {r.step === "question" ? (
++              <button className="btn" onClick={() => setR({ ...r, step: "answer" })}>أظهر الإجابة</button>
++            ) : (
++              <>
++                <div className="ans">{r.q.a}</div>
++                <p className="hint">{r.final ? "اختاروا كل فريق أجاب صح" : "اختاروا أسرع فريق أجاب صح"}</p>
++                <div className="row">
++                  {r.teams.map((i) => (
++                    <button key={i} className={"btn " + (r.right.includes(i) ? "ok" : "alt")} onClick={() => mark(i)}>
++                      {names[i]} ({bet(i)})
++                    </button>
++                  ))}
++                </div>
++                <button className="btn" onClick={done}>اعتماد النتيجة</button>
++              </>
++            )}
++          </>
++        )}
++      </div>
++    </div>
++  );
++}
+-- 
+2.43.0
+
