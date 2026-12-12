@@ -113,7 +113,7 @@ export default function QuestionModal({ q, cat, names, penaltyPct, qrUrl, qrIsLo
             ) : qrUrl ? (
               <>
                 <div className="qrbox">
-                  <QRCodeSVG value={qrUrl} size={220} marginSize={0} />
+                  <QRCodeSVG value={qrUrl} size={220} marginSize={4} />
                 </div>
                 <p className="hint small" dir="ltr">
                   {qrUrl}
@@ -126,8 +126,8 @@ export default function QuestionModal({ q, cat, names, penaltyPct, qrUrl, qrIsLo
                 )}
                 {qrIsLocal && (
                   <div className="err">
-                    العنوان يبدأ بـ localhost فلن يفتح من الجوال. افتح اللعبة من عنوان الشبكة (مثل http://192.168.x.x:5173) أو اضبط
-                    PUBLIC_URL في server/.env
+                    العنوان يبدأ بـ localhost فلن يفتح من الجوال. افتح اللعبة من عنوان الشبكة (مثل
+                    http://192.168.x.x:5173) أو اضبط PUBLIC_URL في server/.env
                   </div>
                 )}
               </>

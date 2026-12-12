@@ -22,7 +22,10 @@ export default function WordView({ token }) {
   // keep the phone screen on while the word is visible
   useEffect(() => {
     if (st.phase !== "shown") return;
-    navigator.wakeLock?.request("screen").then((l) => (lock.current = l)).catch(() => {});
+    navigator.wakeLock
+      ?.request("screen")
+      .then((l) => (lock.current = l))
+      .catch(() => {});
     return () => {
       lock.current?.release?.().catch?.(() => {});
       lock.current = null;
@@ -52,6 +55,14 @@ export default function WordView({ token }) {
           <p className="hint">لا تقولها بصوت عالي!</p>
           <button className="btn alt" onClick={() => setSt((s) => ({ ...s, phase: "hidden" }))}>
             إخفاء الكلمة
+          </button>
+        </>
+      )}
+      {st.phase === "error" && (
+        <>
+          <div className="err">{st.msg}</div>
+          <button className="btn" onClick={show}>
+            حاول مرة ثانية
           </button>
         </>
       )}
