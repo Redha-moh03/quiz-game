@@ -50,6 +50,7 @@ export default function App() {
   };
   const q = useQuestion({
     game,
+    dispatch,
     questions: boot.questions,
     used,
     onFinish,
@@ -58,7 +59,11 @@ export default function App() {
 
   // ---------- starting / restarting ----------
   const names = () => game.names.map((n, i) => n.trim() || DEFAULT_NAMES[i]);
-  const bonusKey = () => (game.rules.bonus === "off" ? null : pickBonusKey(game.chosen));
+  const bonusKey = () => {
+    if (game.rules.bonus === "off") return null;
+    if (!game.rules.ownBoards) return pickBonusKey(game.chosen);
+    return game.names.map((_, team) => `${team}:${pickBonusKey(game.chosen)}`);
+  };
 
   const begin = async (type) => {
     setBusy(true);
@@ -141,7 +146,7 @@ export default function App() {
       {game.phase === "board" && (
         <Board game={game} dispatch={dispatch} catMap={catMap} q={q} config={boot.config} muted={muted} onUndo={undo} onMute={toggleMute} onEnd={endGame} />
       )}
-      {game.phase === "end" && <End game={game} busy={busy} onNew={newGame} onRematch={() => begin("REMATCH")} onUndo={undo} />}
+      {game.phase === "end" && <End game={game} catMap={catMap} busy={busy} onNew={newGame} onRematch={() => begin("REMATCH")} onUndo={undo} />}
       <Toast toast={toast} />
     </>
   );

@@ -20,7 +20,7 @@ export function readSavedGame(categories) {
   if (!ok) return null;
   return {
     phase: s.phase,
-    rules: { ...normalizeRules(s.rules), cats: s.chosen.length },
+    rules: { ...normalizeRules(s.rules), cats: s.chosen.length, ownBoards: s.rules?.ownBoards === true },
     names: s.names,
     chosen: s.chosen,
     scores: s.scores,
@@ -28,5 +28,6 @@ export function readSavedGame(categories) {
     done: Array.isArray(s.done) ? s.done : [],
     log: (Array.isArray(s.log) ? s.log : []).map((e) => upgradeEntry(e, s.names.length)),
     bonusKey: s.bonusKey || null,
+    swaps: Array.isArray(s.swaps) ? s.swaps : [],
   };
 }

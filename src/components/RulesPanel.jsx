@@ -54,7 +54,7 @@ export default function RulesPanel({ rules, dispatch }) {
           </select>
         </label>
         <label>
-          المربع المخفي (واحد في اللعبة)
+          المربع المخفي (واحد لكل لوحة)
           <select value={rules.bonus} onChange={(e) => set({ bonus: e.target.value })}>
             {BONUS_OPTIONS.map(([v, label]) => (
               <option key={v} value={v}>
@@ -64,6 +64,12 @@ export default function RulesPanel({ rules, dispatch }) {
           </select>
         </label>
       </div>
+      {[["ownBoards", "لكل فريق أسئلته الخاصة"], ["halfSteal", "السرقة بنصف النقاط"]].map(([k, label]) => (
+        <label key={k} className="chk">
+          <input type="checkbox" checked={rules[k]} onChange={(e) => set({ [k]: e.target.checked })} />
+          {label}
+        </label>
+      ))}
       <button className="link" onClick={() => set(DEFAULT_RULES)}>
         استرجاع القواعد الافتراضية
       </button>

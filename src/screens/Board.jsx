@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import QuestionModal from "../QuestionModal.jsx";
 import { LEVELS } from "../constants.js";
+import { tileKey } from "../game/picks.js";
 
 const isLocalUrl = (u) => {
   try {
@@ -37,7 +38,7 @@ export default function Board({ game, dispatch, catMap, q, config, muted, onUndo
           </div>
         ))}
       </div>
-      <p className="hint">الدور على: {names[turn]}</p>
+      <p className="hint">الدور على: {names[turn]}{rules.ownBoards && " (أسئلة هذا الفريق)"}</p>
 
       <div className="board-scroll">
         <div className="board" style={{ "--cols": chosen.length }}>
@@ -49,7 +50,7 @@ export default function Board({ game, dispatch, catMap, q, config, muted, onUndo
                   {c?.icon} {c?.name}
                 </div>
                 {LEVELS.map((l) => {
-                  const d = doneSet.has(`${id}-${l.points}`);
+                  const d = doneSet.has(tileKey(rules.ownBoards, turn, id, l.points));
                   return (
                     <button key={l.points} className="tile" disabled={d} onClick={() => q.open(id, l)}>
                       {d ? "" : l.points}

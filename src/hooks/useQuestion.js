@@ -1,7 +1,7 @@
 import { useEffect, useReducer, useRef } from "react";
 import { api } from "../api.js";
 import { isTicking, openQuestion, questionReducer, secondsLeft } from "../game/question.js";
-import { pickQuestion } from "../game/picks.js";
+import { pickQuestion, tileKey } from "../game/picks.js";
 import { computeDeltas } from "../game/scoring.js";
 import { sound } from "../sound.js";
 import { useTick } from "./useTick.js";
@@ -11,7 +11,7 @@ const NO_QUESTION = { id: null, q: "لا توجد أسئلة هنا بعد", a: 
 // Everything about the question that is open: picking it, the countdown, the secret-word phone flow,
 // the bonus tile and marking who answered right / wrong.
 //   onFinish(entry) is called once when the question is closed with a result.
-export function useQuestion({ game, questions, used, onFinish, onRecycle }) {
+export function useQuestion({ game, dispatch: gameDispatch, questions, used, onFinish, onRecycle }) {
   const { rules, names, scores, turn, bonusKey } = game;
   const [cur, dispatch] = useReducer(questionReducer, null);
   const seq = useRef(0); // ignores answers of requests that belong to a question that is already closed
@@ -54,8 +54,8 @@ export function useQuestion({ game, questions, used, onFinish, onRecycle }) {
       onRecycle?.(catId, level);
     }
     const it = item || NO_QUESTION;
-    const key = `${catId}-${level.points}`;
-    const bonus = rules.bonus !== "off" && bonusKey === key ? rules.bonus : null;
+    const key = tileKey(rules.ownBoards, turn, catId, level.points);
+    const bonus = rules.bonus !== "off" && [].concat(bonusKey).includes(key) ? rules.bonus : null;
     const mine = ++seq.current;
     dispatch({ type: "OPEN", cur: openQuestion({ cat: catId, level, seconds: rules.seconds[level.points], item: it, bonus, turn, now: Date.now() }) });
     if (it.id) used.peek(it.id);
@@ -95,9 +95,11 @@ export function useQuestion({ game, questions, used, onFinish, onRecycle }) {
     const deltas = computeDeltas({
       teams: names.length, winner, missed, value: cur.value ?? 0, penaltyPct: rules.penalty, wager: cur.bonus === "wager",
     });
+    if (rules.halfSteal && cur.bonus !== "wager" && winner != null && winner !== cur.turn)
+      deltas[winner] = Math.round(deltas[winner] / 2);
     if (cur.id) used.commit(cur.id);
     seq.current++;
-    onFinish({ key: `${cur.cat}-${cur.level.points}`, qid: cur.id, cat: cur.cat, pts: cur.level.points, deltas, outcome: winner == null ? "missed" : "correct" });
+    onFinish({ key: tileKey(rules.ownBoards, cur.turn, cur.cat, cur.level.points), qid: cur.id, cat: cur.cat, pts: cur.level.points, deltas, outcome: winner == null ? "missed" : "correct" });
     dispatch({ type: "CLOSE" });
   };
 
@@ -115,6 +117,12 @@ export function useQuestion({ game, questions, used, onFinish, onRecycle }) {
     left,
     scores,
     open,
+    retry: () => open(cur.cat, cur.level),
+    canSwap: Boolean(cur?.id) && !(game.swaps || []).includes(cur?.turn),
+    swap: () => {
+      gameDispatch({ type: "SWAP", team: cur.turn });
+      open(cur.cat, cur.level);
+    },
     close,
     reveal,
     finish,

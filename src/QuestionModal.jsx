@@ -98,6 +98,10 @@ export default function QuestionModal({ q, cat, names, penaltyPct, qrUrl, qrIsLo
           </div>
         )}
 
+        {!answer && !wagering && q.canSwap && (
+          <button className="btn alt sm" onClick={click(q.swap)}>🔄 تبديل السؤال (مرة لكل فريق)</button>
+        )}
+
         {wagering ? (
           <WagerStep name={names[cur.turn]} score={scores[cur.turn]} onWager={q.setWager} />
         ) : hidden ? (
@@ -108,8 +112,9 @@ export default function QuestionModal({ q, cat, names, penaltyPct, qrUrl, qrIsLo
               <br />
               يبدأ الوقت لما يظهر الكلمة.
             </p>
-            {cur.error ? (
-              <div className="err">{cur.error}</div>
+            {cur.error && <div className="err">{cur.error}</div>}
+            {cur.error && !qrUrl ? (
+              <button className="btn" onClick={click(q.retry)}>حاول مرة ثانية</button>
             ) : qrUrl ? (
               <>
                 <div className="qrbox">

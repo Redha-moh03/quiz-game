@@ -5,7 +5,7 @@ export const LEVELS = [
   { points: 600, seconds: 80 },
 ];
 export const MIN_CATS = 4;
-export const MAX_CATS = 6;
+export const MAX_CATS = 10;
 export const MAX_TEAMS = 4;
 export const DEFAULT_NAMES = ["الفريق الأول", "الفريق الثاني", "الفريق الثالث", "الفريق الرابع"];
 

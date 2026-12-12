@@ -13,7 +13,7 @@ const LVL = { points: 200, seconds: 20 };
 test("normalizeRules clamps everything and fills defaults", () => {
   assert.deepEqual(normalizeRules(undefined), DEFAULT_RULES);
   const r = normalizeRules({ cats: 99, seconds: { 200: 1, 400: "45" }, penalty: 7, bonus: "x" });
-  assert.equal(r.cats, 6);
+  assert.equal(r.cats, 10);
   assert.equal(r.seconds[200], 5);
   assert.equal(r.seconds[400], 45);
   assert.equal(r.seconds[600], 80);
@@ -33,6 +33,7 @@ test("computeDeltas: winner, penalty and wager", () => {
 
 test("reducer: finish, undo and the end of the game", () => {
   let s = { ...initialGame(), names: ["a", "b"], scores: [0, 0], chosen: ["x", "y", "z", "w"] };
+  s.rules = { ...s.rules, ownBoards: false }; // shared board
   s = gameReducer(s, { type: "START", names: ["a", "b"], bonusKey: "x-200" });
   assert.equal(s.phase, "board");
   s = gameReducer(s, { type: "FINISH", entry: { key: "x-200", qid: "1", deltas: [200, 0], outcome: "correct" } });

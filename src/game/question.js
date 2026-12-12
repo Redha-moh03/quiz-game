@@ -36,11 +36,11 @@ export function questionReducer(cur, a) {
   if (!cur) return cur;
   switch (a.type) {
     case "TOKEN":
-      return { ...cur, token: a.token };
+      return { ...cur, token: a.token, error: "" };
     case "ERROR":
       return { ...cur, error: a.error };
     case "STARTED": // the player's phone opened the word (or the host started the timer by hand)
-      return cur.phase === "waiting" ? { ...cur, phase: "running", endsAt: a.now + cur.remaining } : cur;
+      return cur.phase === "waiting" ? { ...cur, phase: "running", error: "", endsAt: a.now + cur.remaining } : cur;
     case "WAGER":
       if (cur.phase !== "wager") return cur;
       return { ...cur, value: a.amount, ...(cur.secret ? { phase: "waiting" } : { phase: "running", endsAt: a.now + cur.remaining }) };

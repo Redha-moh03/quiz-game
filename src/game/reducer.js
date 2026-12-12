@@ -14,12 +14,13 @@ export function initialGame() {
     turn: 0,
     done: [], // finished tiles: "<category>-<points>"
     log: [], // one entry per finished question (used by undo and the stats)
-    bonusKey: null, // the hidden bonus tile
+    bonusKey: null, // the hidden bonus tile(s)
+    swaps: [], // teams that used their question swap
   };
 }
 
 // a new round with the same teams: scores / board cleared
-const fresh = (s, patch) => ({ ...s, scores: zeros(s.names.length), turn: 0, done: [], log: [], ...patch });
+const fresh = (s, patch) => ({ ...s, scores: zeros(s.names.length), turn: 0, done: [], log: [], swaps: [], ...patch });
 
 // The whole game as one pure function. Open-question state lives in game/question.js.
 export function gameReducer(s, a) {
@@ -45,6 +46,8 @@ export function gameReducer(s, a) {
       return fresh(s, { phase: "setup", chosen: [], bonusKey: null });
     case "ADJUST":
       return { ...s, scores: s.scores.map((v, i) => (i === a.i ? v + a.delta : v)) };
+    case "SWAP":
+      return { ...s, swaps: [...(s.swaps || []), a.team] };
     case "END":
       return { ...s, phase: "end" };
     case "FINISH": {
@@ -57,7 +60,7 @@ export function gameReducer(s, a) {
         log: [...s.log, { ...e, turnBefore: s.turn }],
         done,
         turn: (s.turn + 1) % s.names.length,
-        phase: done.length >= s.chosen.length * LEVELS.length ? "end" : s.phase,
+        phase: done.length >= s.chosen.length * LEVELS.length * (s.rules.ownBoards ? s.names.length : 1) ? "end" : s.phase,
       };
     }
     case "UNDO": {
@@ -78,6 +81,6 @@ export function gameReducer(s, a) {
 }
 
 // what is written to localStorage so a refresh does not lose the game
-export const persistable = ({ phase, rules, names, chosen, scores, turn, done, log, bonusKey }) => ({
-  phase, rules, names, chosen, scores, turn, done, log, bonusKey,
+export const persistable = ({ phase, rules, names, chosen, scores, turn, done, log, bonusKey, swaps }) => ({
+  phase, rules, names, chosen, scores, turn, done, log, bonusKey, swaps,
 });

@@ -7,3 +7,6 @@ export function pickQuestion(pool, exclude, rng = Math.random) {
   if (recycled) fresh = pool;
   return { item: fresh[Math.floor(rng() * fresh.length)], recycled };
 }
+
+// id of one board tile; with own boards every team has a separate one
+export const tileKey = (own, team, cat, pts) => (own ? `${team}:${cat}-${pts}` : `${cat}-${pts}`);

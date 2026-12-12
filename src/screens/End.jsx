@@ -1,9 +1,16 @@
-export default function End({ game, busy, onNew, onRematch, onUndo }) {
+export default function End({ game, catMap, busy, onNew, onRematch, onUndo }) {
   const { names, scores, log } = game;
   const max = Math.max(...scores);
   const winners = names.filter((_, i) => scores[i] === max);
   const title = winners.length > 1 ? "تعادل!" : `الفائز: ${winners[0]}`;
   const ranking = names.map((n, i) => ({ n, s: scores[i] })).sort((a, b) => b.s - a.s);
+  // the category where a team earned the most points
+  const best = (team) => {
+    const sum = {};
+    for (const e of log) if (e.deltas[team] > 0) sum[e.cat] = (sum[e.cat] || 0) + e.deltas[team];
+    const top = Object.keys(sum).sort((a, b) => sum[b] - sum[a])[0];
+    return top ? catMap.get(top)?.name : null;
+  };
   return (
     <div className="wrap center">
       <h1>🏆 {title}</h1>
@@ -12,6 +19,7 @@ export default function End({ game, busy, onNew, onRematch, onUndo }) {
           {r.n}: {r.s}
         </p>
       ))}
+      {names.map((n, i) => best(i) && <p key={i} className="hint">⭐ أفضل فئة لـ {n}: {best(i)}</p>)}
       <div className="row">
         <button className="btn" disabled={busy} onClick={onRematch}>
           🔁 إعادة بنفس الفرق والفئات

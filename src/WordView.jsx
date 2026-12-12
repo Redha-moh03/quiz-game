@@ -67,7 +67,6 @@ export default function WordView({ token }) {
         </>
       )}
 
-      {st.phase === "error" && <div className="err">{st.msg}</div>}
     </div>
   );
 }
