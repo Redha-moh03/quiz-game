@@ -97,9 +97,10 @@ export function useQuestion({ game, dispatch: gameDispatch, questions, used, onF
     });
     if (rules.halfSteal && cur.bonus !== "wager" && winner != null && winner !== cur.turn)
       deltas[winner] = Math.round(deltas[winner] / 2);
+    if (cur.doubled && winner === cur.turn) deltas[winner] *= 2;
     if (cur.id) used.commit(cur.id);
     seq.current++;
-    onFinish({ key: tileKey(rules.ownBoards, cur.turn, cur.cat, cur.level.points), qid: cur.id, cat: cur.cat, pts: cur.level.points, deltas, outcome: winner == null ? "missed" : "correct" });
+    onFinish({ ...(cur.doubled && { doubled: cur.turn }), key: tileKey(rules.ownBoards, cur.turn, cur.cat, cur.level.points), qid: cur.id, cat: cur.cat, pts: cur.level.points, deltas, outcome: winner == null ? "missed" : "correct" });
     dispatch({ type: "CLOSE" });
   };
 
@@ -118,7 +119,9 @@ export function useQuestion({ game, dispatch: gameDispatch, questions, used, onF
     scores,
     open,
     retry: () => open(cur.cat, cur.level),
-    canSwap: Boolean(cur?.id) && !(game.swaps || []).includes(cur?.turn),
+    canDouble: Boolean(cur?.id) && !cur.bonus && !cur.doubled && !game.log.some((e) => e.doubled === cur.turn),
+    double: () => dispatch({ type: "DOUBLE" }),
+    canSwap: !cur?.doubled && Boolean(cur?.id) && !(game.swaps || []).includes(cur?.turn),
     swap: () => {
       gameDispatch({ type: "SWAP", team: cur.turn });
       open(cur.cat, cur.level);

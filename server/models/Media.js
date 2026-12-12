@@ -4,7 +4,7 @@ import mongoose from "mongoose";
 // Served by GET /api/media/<id>. `kind` is there so audio can be added later.
 const mediaSchema = new mongoose.Schema(
   {
-    kind: { type: String, enum: ["image"], default: "image" },
+    kind: { type: String, enum: ["image", "audio"], default: "image" },
     mime: { type: String, required: true },
     data: { type: Buffer, required: true },
     size: { type: Number, default: 0 },

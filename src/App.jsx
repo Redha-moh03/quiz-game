@@ -146,7 +146,7 @@ export default function App() {
       {game.phase === "board" && (
         <Board game={game} dispatch={dispatch} catMap={catMap} q={q} config={boot.config} muted={muted} onUndo={undo} onMute={toggleMute} onEnd={endGame} />
       )}
-      {game.phase === "end" && <End game={game} catMap={catMap} busy={busy} onNew={newGame} onRematch={() => begin("REMATCH")} onUndo={undo} />}
+      {game.phase === "end" && <End game={game} dispatch={dispatch} used={used} catMap={catMap} busy={busy} onNew={newGame} onRematch={() => begin("REMATCH")} onUndo={undo} />}
       <Toast toast={toast} />
     </>
   );

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
-import { flagUrl, mediaUrl } from "./api.js";
+import { flagUrl } from "./api.js";
+import MediaView from "./components/MediaView.jsx";
 import ReportBox from "./components/ReportBox.jsx";
 import { fitSize } from "./game/fit.js";
 
@@ -102,6 +103,11 @@ export default function QuestionModal({ q, cat, names, penaltyPct, qrUrl, qrIsLo
           <button className="btn alt sm" onClick={click(q.swap)}>🔄 تبديل السؤال (مرة لكل فريق)</button>
         )}
 
+        {!answer && !wagering && q.canDouble && (
+          <button className="btn alt sm" onClick={click(q.double)}>✨ ضعف النقاط (مرة لكل فريق)</button>
+        )}
+        {cur.doubled && <p className="badge">✨ نقاط {names[cur.turn]} مضاعفة</p>}
+
         {wagering ? (
           <WagerStep name={names[cur.turn]} score={scores[cur.turn]} onWager={q.setWager} />
         ) : hidden ? (
@@ -143,7 +149,7 @@ export default function QuestionModal({ q, cat, names, penaltyPct, qrUrl, qrIsLo
         ) : (
           <>
             <h2 style={{ fontSize: fitSize(cur.q) }}>{cur.q}</h2>
-            {cur.media && <img className="qimg" src={mediaUrl(cur.media)} alt="" />}
+            {cur.media && <MediaView key={cur.media} id={cur.media} className="qimg" />}
             {cur.img && <img className="flag" src={flagUrl(cur.img)} alt="" />}
           </>
         )}

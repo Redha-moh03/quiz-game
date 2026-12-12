@@ -1,5 +1,6 @@
+import MediaView from "../components/MediaView.jsx";
 import { useState } from "react";
-import { api, mediaUrl } from "../api.js";
+import { api } from "../api.js";
 
 const MAX_BYTES = 3 * 1024 * 1024;
 
@@ -11,7 +12,7 @@ export default function MediaField({ value, onChange, say }) {
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
-    if (file.size > MAX_BYTES) return say("الصورة أكبر من 3MB", true);
+    if (file.size > MAX_BYTES) return say("الملف أكبر من 3MB", true);
     setBusy(true);
     try {
       onChange((await api.uploadMedia(file)).id);
@@ -24,10 +25,10 @@ export default function MediaField({ value, onChange, say }) {
 
   return (
     <span className="media">
-      {value && <img className="thumb" src={mediaUrl(value)} alt="" />}
+      {value && <MediaView key={value} id={value} className="thumb" />}
       <label className="btn alt sm">
-        {busy ? "…" : value ? "🖼️ تغيير" : "🖼️ صورة"}
-        <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden onChange={pick} />
+        {busy ? "…" : value ? "🖼️ تغيير" : "🖼️ صورة / 🔊 صوت"}
+        <input type="file" accept="image/png,image/jpeg,image/webp,image/gif,audio/*" hidden onChange={pick} />
       </label>
       {value && (
         <button type="button" className="link" onClick={() => onChange("")}>

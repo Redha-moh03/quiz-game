@@ -1,4 +1,6 @@
-export default function End({ game, catMap, busy, onNew, onRematch, onUndo }) {
+import FinalRound from "./FinalRound.jsx";
+
+export default function End({ game, dispatch, used, catMap, busy, onNew, onRematch, onUndo }) {
   const { names, scores, log } = game;
   const max = Math.max(...scores);
   const winners = names.filter((_, i) => scores[i] === max);
@@ -20,6 +22,7 @@ export default function End({ game, catMap, busy, onNew, onRematch, onUndo }) {
         </p>
       ))}
       {names.map((n, i) => best(i) && <p key={i} className="hint">⭐ أفضل فئة لـ {n}: {best(i)}</p>)}
+      <FinalRound game={game} dispatch={dispatch} used={used} />
       <div className="row">
         <button className="btn" disabled={busy} onClick={onRematch}>
           🔁 إعادة بنفس الفرق والفئات

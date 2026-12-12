@@ -28,6 +28,7 @@ export function readSavedGame(categories) {
     done: Array.isArray(s.done) ? s.done : [],
     log: (Array.isArray(s.log) ? s.log : []).map((e) => upgradeEntry(e, s.names.length)),
     bonusKey: s.bonusKey || null,
+    finalDone: s.finalDone === true,
     swaps: Array.isArray(s.swaps) ? s.swaps : [],
   };
 }
