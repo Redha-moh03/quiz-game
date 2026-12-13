@@ -22,6 +22,8 @@ import importRouter from "./routes/import.js";
 import mediaRouter from "./routes/media.js";
 import reportsRouter from "./routes/reports.js";
 import statsRouter from "./routes/stats.js";
+import roomRouter from "./routes/room.js";
+import draftRouter from "./routes/draft.js";
 import { requireAdmin } from "./middleware/admin.js";
 
 const { MONGODB_URI, PORT = 5000, CLIENT_ORIGIN = "", ADMIN_KEY, PUBLIC_URL = "", TRUST_PROXY } = process.env;
@@ -55,6 +57,8 @@ app.use("/api/reveal", revealRouter);
 app.use("/api/export", exportRouter);
 app.use("/api/reports", reportsRouter);
 app.use("/api/stats", statsRouter);
+app.use("/api/room", roomRouter);
+app.use("/api/draft", draftRouter);
 app.use("/api", (_req, res) => res.status(404).json({ error: "المسار غير موجود" }));
 
 // Optional: if you ran `npm run build` in the repo root, serve the built game too
