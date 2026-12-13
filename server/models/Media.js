@@ -1,7 +1,7 @@
 import mongoose from "mongoose";
 
 // An uploaded picture. It lives in the database (like flags), so nothing has to be stored on the server's disk.
-// Served by GET /api/media/<id>. `kind` is there so audio can be added later.
+// Served by GET /api/media/<id>. `kind` is "image" or "audio".
 const mediaSchema = new mongoose.Schema(
   {
     kind: { type: String, enum: ["image", "audio"], default: "image" },

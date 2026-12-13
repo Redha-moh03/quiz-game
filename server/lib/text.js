@@ -9,3 +9,5 @@ export const normText = (s) =>
     .replace(/ى/g, "ي")
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim();
+
+export const FLAG_CODE_RX = /^[a-z0-9_-]{1,20}$/i;

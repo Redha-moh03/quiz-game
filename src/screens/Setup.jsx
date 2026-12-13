@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import CategoryPicker from "../CategoryPicker.jsx";
 import ChosenBar from "../components/ChosenBar.jsx";
+import Extras from "../components/Extras.jsx";
 import RulesPanel from "../components/RulesPanel.jsx";
 import { DEFAULT_NAMES, MAX_TEAMS } from "../constants.js";
 import { randomPicks } from "../game/categories.js";
@@ -45,6 +46,7 @@ export default function Setup({ game, dispatch, categories, groups, busy, error,
         اختر {rules.cats} فئات ({chosen.length}/{rules.cats})
       </p>
       <ChosenBar chosen={chosen} max={rules.cats} catMap={catMap} onRemove={toggle} />
+      <Extras chosen={chosen} categories={categories} dispatch={dispatch} />
       <CategoryPicker categories={categories} groups={groups} chosen={chosen} toggle={toggle} />
 
       <div className="row">

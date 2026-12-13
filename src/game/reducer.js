@@ -49,7 +49,12 @@ export function gameReducer(s, a) {
     case "SWAP":
       return { ...s, swaps: [...(s.swaps || []), a.team] };
     case "FINAL":
-      return { ...s, scores: s.scores.map((v, i) => v + a.deltas[i]), finalDone: s.finalDone || a.final };
+      return {
+        ...s,
+        scores: s.scores.map((v, i) => v + a.deltas[i]),
+        log: [...s.log, { extra: true, final: a.final, deltas: a.deltas }],
+        finalDone: s.finalDone || a.final,
+      };
     case "END":
       return { ...s, phase: "end" };
     case "FINISH": {
@@ -68,6 +73,13 @@ export function gameReducer(s, a) {
     case "UNDO": {
       const last = s.log[s.log.length - 1];
       if (!last) return s;
+      if (last.extra)
+        return {
+          ...s,
+          log: s.log.slice(0, -1),
+          scores: s.scores.map((v, i) => v - last.deltas[i]),
+          finalDone: last.final ? false : s.finalDone,
+        };
       return {
         ...s,
         phase: "board",

@@ -75,7 +75,7 @@ function CategoryRow({ c, groups, say, reload }) {
   const [d, setD] = useState(init);
   useEffect(() => {
     setD({ name: c.name, icon: c.icon, groupKey: c.groupKey || "", mode: c.mode });
-  }, [c]);
+  }, [c.name, c.icon, c.groupKey, c.mode]);
   const dirty = Object.keys(init).some((k) => d[k] !== init[k]);
   const set = (k) => (e) => setD({ ...d, [k]: e.target.value });
 

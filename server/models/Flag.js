@@ -1,6 +1,8 @@
 import mongoose from "mongoose";
 
-export const FLAG_CODE = /^[a-z0-9_-]{1,20}$/;
+import { FLAG_CODE_RX as FLAG_CODE } from "../lib/text.js";
+
+export { FLAG_CODE };
 
 // The SVG itself lives in the database, so flags are served by the API
 // (GET /api/flags/<code>.svg) instead of from public/flags.

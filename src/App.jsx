@@ -80,7 +80,16 @@ export default function App() {
     }
   };
 
+  // finished games, for the leaderboard on the setup screen
+  const remember = () => {
+    if (!game.log.length) return;
+    const max = Math.max(...game.scores);
+    const winners = game.names.filter((_, i) => game.scores[i] === max);
+    store.set("qg_history", [...store.get("qg_history", []), { at: Date.now(), winners }].slice(-100));
+  };
+
   const newGame = () => {
+    remember();
     store.del(SAVE_KEY);
     dispatch({ type: "NEW_GAME" });
     api.categories().then(boot.setCategories).catch(() => {}); // pick up edits made in the admin page
@@ -146,7 +155,10 @@ export default function App() {
       {game.phase === "board" && (
         <Board game={game} dispatch={dispatch} catMap={catMap} q={q} config={boot.config} muted={muted} onUndo={undo} onMute={toggleMute} onEnd={endGame} />
       )}
-      {game.phase === "end" && <End game={game} dispatch={dispatch} used={used} catMap={catMap} busy={busy} onNew={newGame} onRematch={() => begin("REMATCH")} onUndo={undo} />}
+      {game.phase === "end" && <End game={game} dispatch={dispatch} used={used} catMap={catMap} busy={busy} onNew={newGame} onRematch={() => {
+        remember();
+        begin("REMATCH");
+      }} onUndo={undo} />}
       <Toast toast={toast} />
     </>
   );

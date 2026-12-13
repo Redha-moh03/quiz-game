@@ -48,17 +48,21 @@ export function useQuestion({ game, dispatch: gameDispatch, questions, used, onF
 
   const open = async (catId, level) => {
     const pool = questions[catId]?.[level.points] || [];
-    const { item, recycled } = pickQuestion(pool, used.exclude());
+    const key = tileKey(rules.ownBoards, turn, catId, level.points);
+    const kept = pool.find((x) => x.id === used.held(key));
+    const { item, recycled } = kept ? { item: kept, recycled: false } : pickQuestion(pool, used.exclude());
     if (recycled) {
       used.recycle(pool.map((x) => x.id));
       onRecycle?.(catId, level);
     }
     const it = item || NO_QUESTION;
-    const key = tileKey(rules.ownBoards, turn, catId, level.points);
     const bonus = rules.bonus !== "off" && [].concat(bonusKey).includes(key) ? rules.bonus : null;
     const mine = ++seq.current;
     dispatch({ type: "OPEN", cur: openQuestion({ cat: catId, level, seconds: rules.seconds[level.points], item: it, bonus, turn, now: Date.now() }) });
-    if (it.id) used.peek(it.id);
+    if (it.id) {
+      used.peek(it.id);
+      used.hold(key, it.id);
+    }
     if (!it.secret) return;
     try {
       const { token } = await api.createReveal(it.id);
@@ -99,6 +103,7 @@ export function useQuestion({ game, dispatch: gameDispatch, questions, used, onF
       deltas[winner] = Math.round(deltas[winner] / 2);
     if (cur.doubled && winner === cur.turn) deltas[winner] *= 2;
     if (cur.id) used.commit(cur.id);
+    used.release(tileKey(rules.ownBoards, cur.turn, cur.cat, cur.level.points));
     seq.current++;
     onFinish({ ...(cur.doubled && { doubled: cur.turn }), key: tileKey(rules.ownBoards, cur.turn, cur.cat, cur.level.points), qid: cur.id, cat: cur.cat, pts: cur.level.points, deltas, outcome: winner == null ? "missed" : "correct" });
     dispatch({ type: "CLOSE" });
@@ -124,6 +129,7 @@ export function useQuestion({ game, dispatch: gameDispatch, questions, used, onF
     canSwap: !cur?.doubled && Boolean(cur?.id) && !(game.swaps || []).includes(cur?.turn),
     swap: () => {
       gameDispatch({ type: "SWAP", team: cur.turn });
+      used.release(tileKey(rules.ownBoards, cur.turn, cur.cat, cur.level.points));
       open(cur.cat, cur.level);
     },
     close,

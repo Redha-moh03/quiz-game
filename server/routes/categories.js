@@ -5,10 +5,11 @@ import Group from "../models/Group.js";
 import Question from "../models/Question.js";
 import { requireAdmin } from "../middleware/admin.js";
 
+import { dropIfOrphan } from "../lib/media.js";
+import { clean, iconOk } from "../lib/util.js";
+
 const router = Router();
-const clean = (v) => (typeof v === "string" ? v.trim() : "");
 const emptyCounts = () => ({ 200: 0, 400: 0, 600: 0 });
-const iconOk = (icon) => [...new Intl.Segmenter().segment(icon)].length <= 4;
 const shape = (c, counts = emptyCounts()) => ({
   id: c.key,
   name: c.name,
@@ -103,7 +104,9 @@ router.delete("/:id", requireAdmin, async (req, res, next) => {
     const n = await Question.countDocuments({ categoryKey: cat.key });
     if (n && req.query.force !== "true")
       return res.status(409).json({ error: `الفئة فيها ${n} سؤال`, questions: n });
+    const media = await Question.distinct("media", { categoryKey: cat.key });
     await Promise.all([Question.deleteMany({ categoryKey: cat.key }), cat.deleteOne()]);
+    await Promise.all(media.map(dropIfOrphan));
     res.json({ ok: true, deletedQuestions: n });
   } catch (e) {
     next(e);

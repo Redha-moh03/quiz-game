@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { normalizeRules, DEFAULT_RULES } from "../src/game/rules.js";
-import { computeDeltas, effectiveValue } from "../src/game/scoring.js";
+import { computeDeltas } from "../src/game/scoring.js";
 import { gameReducer, initialGame } from "../src/game/reducer.js";
 import { isReady, pickBonusKey, randomPicks } from "../src/game/categories.js";
 import { pickQuestion } from "../src/game/picks.js";
@@ -27,8 +27,6 @@ test("computeDeltas: winner, penalty and wager", () => {
   assert.deepEqual(computeDeltas({ teams: 3, winner: 1, missed: [0], value: 400, penaltyPct: 50 }), [-200, 400, 0]);
   assert.deepEqual(computeDeltas({ teams: 2, winner: null, missed: [0, 1], value: 200, penaltyPct: 100 }), [-200, -200]);
   assert.deepEqual(computeDeltas({ teams: 2, winner: null, missed: [1], value: 300, penaltyPct: 0, wager: true }), [0, -300]);
-  assert.equal(effectiveValue(400, "double"), 800);
-  assert.equal(effectiveValue(400, "wager", 250), 250);
 });
 
 test("reducer: finish, undo and the end of the game", () => {

@@ -145,3 +145,14 @@ select option{background:var(--panel);color:var(--ink)}
   .arow,.arow.cat-row,.arow.qrow,.arow.stat-row,.arow.rep{grid-template-columns:1fr}
   h1{font-size:1.9rem}
 }
+
+/* team colors */
+.score .team:nth-child(1) { border-top: 4px solid #ef4444; }
+.score .team:nth-child(2) { border-top: 4px solid #3b82f6; }
+.score .team:nth-child(3) { border-top: 4px solid #22c55e; }
+.score .team:nth-child(4) { border-top: 4px solid #eab308; }
+/* winner confetti */
+.confetti { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+.confetti i { position: absolute; top: -2rem; font-style: normal; animation: fall 3s linear 2 both; }
+@keyframes fall { to { transform: translateY(110vh) rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .confetti { display: none; } }
