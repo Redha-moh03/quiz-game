@@ -106,6 +106,10 @@ export default function QuestionModal({ q, cat, names, penaltyPct, qrUrl, qrIsLo
         {!answer && !wagering && q.canDouble && (
           <button className="btn alt sm" onClick={click(q.double)}>✨ ضعف النقاط (مرة لكل فريق)</button>
         )}
+        {!answer && !wagering && q.canFifty && (
+          <button className="btn alt sm" onClick={click(q.fifty)}>½ 50/50 (مرة لكل فريق)</button>
+        )}
+        {!answer && cur.choices && <p className="big">{cur.choices.join("  أو  ")}</p>}
         {cur.doubled && <p className="badge">✨ نقاط {names[cur.turn]} مضاعفة</p>}
 
         {wagering ? (

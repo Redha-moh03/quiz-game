@@ -55,6 +55,8 @@ export function questionReducer(cur, a) {
     case "ANSWER":
       if (cur.phase === "answer" || cur.phase === "wager") return cur;
       return { ...cur, ...(a.data || {}), phase: "answer", remaining: timeLeftMs(cur, a.now), endsAt: null, paused: false };
+    case "CHOICES":
+      return { ...cur, choices: a.choices };
     case "DOUBLE":
       return { ...cur, doubled: true };
     case "MISS":

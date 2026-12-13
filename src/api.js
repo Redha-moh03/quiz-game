@@ -88,6 +88,12 @@ export const api = {
   revealStatus: (token) => call(`/reveal/${token}/status`),
   revealWord: (token) => call(`/reveal/${token}`),
   revealAnswer: (token) => call(`/reveal/${token}/answer`),
+  // ---- phones (buzzers / host view) ----
+  createRoom: () => call("/room", { method: "POST" }),
+  room: (code, key = "") => call(`/room/${code}`, { headers: { "x-host-key": key } }),
+  syncRoom: (code, key, body) => call(`/room/${code}`, { method: "PUT", body, headers: { "x-host-key": key } }),
+  buzz: (code, team) => call(`/room/${code}/buzz`, { method: "POST", body: { team } }),
+  draft: (topic) => call("/draft", { method: "POST", body: { topic }, admin: true, timeout: 100000 }),
   // ---- admin ----
   adminCheck: () => call("/admin/check", { admin: true }),
   adminQuestions: (filters) => call(`/questions/admin${qs(filters)}`, { admin: true }),

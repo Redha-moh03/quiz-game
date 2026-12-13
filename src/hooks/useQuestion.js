@@ -132,6 +132,15 @@ export function useQuestion({ game, dispatch: gameDispatch, questions, used, onF
       used.release(tileKey(rules.ownBoards, cur.turn, cur.cat, cur.level.points));
       open(cur.cat, cur.level);
     },
+    // 50/50: the right answer next to a decoy from the same category, once per team
+    canFifty: Boolean(cur?.a) && !cur.choices && !(game.fifty || []).includes(cur.turn),
+    fifty: () => {
+      const others = Object.values(questions[cur.cat] || {}).flat().filter((x) => x.a && x.a !== cur.a);
+      if (!others.length) return;
+      const decoy = others[Math.floor(Math.random() * others.length)].a;
+      gameDispatch({ type: "FIFTY", team: cur.turn });
+      dispatch({ type: "CHOICES", choices: Math.random() < 0.5 ? [cur.a, decoy] : [decoy, cur.a] });
+    },
     close,
     reveal,
     finish,

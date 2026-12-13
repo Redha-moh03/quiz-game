@@ -20,7 +20,7 @@ export function initialGame() {
 }
 
 // a new round with the same teams: scores / board cleared
-const fresh = (s, patch) => ({ ...s, scores: zeros(s.names.length), turn: 0, done: [], log: [], swaps: [], finalDone: false, ...patch });
+const fresh = (s, patch) => ({ ...s, scores: zeros(s.names.length), turn: 0, done: [], log: [], swaps: [], fifty: [], finalDone: false, ...patch });
 
 // The whole game as one pure function. Open-question state lives in game/question.js.
 export function gameReducer(s, a) {
@@ -46,6 +46,8 @@ export function gameReducer(s, a) {
       return fresh(s, { phase: "setup", chosen: [], bonusKey: null });
     case "ADJUST":
       return { ...s, scores: s.scores.map((v, i) => (i === a.i ? v + a.delta : v)) };
+    case "FIFTY":
+      return { ...s, fifty: [...(s.fifty || []), a.team] };
     case "SWAP":
       return { ...s, swaps: [...(s.swaps || []), a.team] };
     case "FINAL":
@@ -95,6 +97,6 @@ export function gameReducer(s, a) {
 }
 
 // what is written to localStorage so a refresh does not lose the game
-export const persistable = ({ phase, rules, names, chosen, scores, turn, done, log, bonusKey, swaps, finalDone }) => ({
-  phase, rules, names, chosen, scores, turn, done, log, bonusKey, swaps, finalDone,
+export const persistable = ({ phase, rules, names, chosen, scores, turn, done, log, bonusKey, swaps, fifty, finalDone }) => ({
+  phase, rules, names, chosen, scores, turn, done, log, bonusKey, swaps, fifty, finalDone,
 });

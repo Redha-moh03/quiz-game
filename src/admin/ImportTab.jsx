@@ -23,6 +23,22 @@ export default function ImportTab({ say, onChanged }) {
     }
   };
 
+  const draft = async () => {
+    const topic = window.prompt("عن أي فئة؟")?.trim();
+    if (!topic) return;
+    setBusy(true);
+    try {
+      setText(JSON.stringify(await api.draft(topic), null, 2));
+      setCreateMissing(true);
+      reset();
+      say("راجع الأسئلة والإجابات قبل الاستيراد");
+    } catch (e) {
+      say(e.message, true);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const send = async (dryRun, data = parsed) =>
     api.importQuestions({ items: data.items, categories: data.categories, createMissing, dryRun });
 
@@ -79,6 +95,9 @@ export default function ImportTab({ say, onChanged }) {
           📂 اختر ملفاً
           <input type="file" accept=".csv,.json,.txt,text/csv,application/json" hidden onChange={readFile} />
         </label>
+        <button className="btn alt" disabled={busy} onClick={draft}>
+          ✨ مسودة بالذكاء الاصطناعي
+        </button>
         <label className="chk">
           <input type="checkbox" checked={createMissing} onChange={(e) => (setCreateMissing(e.target.checked), reset())} /> إنشاء الفئات غير الموجودة
         </label>
