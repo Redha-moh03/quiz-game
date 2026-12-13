@@ -5,14 +5,13 @@ import Category, { MODES } from "../models/Category.js";
 import Group from "../models/Group.js";
 import Question from "../models/Question.js";
 import { requireAdmin } from "../middleware/admin.js";
-import { clean, isDup } from "../lib/util.js";
+import { clean, iconOk, isDup } from "../lib/util.js";
 import { normText } from "../lib/text.js";
 import { planImport } from "../lib/importPlan.js";
 
 const router = Router();
 const MAX_ROWS = 5000;
 const KEY = /^[a-z0-9_-]{1,40}$/i;
-const iconOk = (icon) => [...new Intl.Segmenter().segment(icon)].length <= 4;
 
 // POST /api/import
 //   { items: [{ category, points, q, a, img? }], categories?: [{ key, name, icon, groupKey, mode }],
@@ -33,8 +32,8 @@ router.post("/", requireAdmin, express.json({ limit: "6mb" }), async (req, res, 
     const byName = new Map(cats.map((c) => [normText(c.name), c.key]));
     const lookup = (ref) => byKey.get(ref) ?? byName.get(normText(ref));
 
-    const rows = await Question.find({}, { categoryKey: 1, q: 1 }).lean();
-    const existing = rows.map((r) => `${r.categoryKey}|${normText(r.q)}`);
+    const rows = await Question.find({}, { categoryKey: 1, q: 1, img: 1 }).lean();
+    const existing = rows.map((r) => `${r.categoryKey}|${normText(r.q)}|${(r.img || "").toLowerCase()}`);
     const plan = planImport(items, { lookup, existing, createMissing });
 
     const created = new Map(); // normalised category ref -> new key

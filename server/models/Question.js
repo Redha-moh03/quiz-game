@@ -22,7 +22,6 @@ const questionSchema = new mongoose.Schema(
 );
 
 // Same question + answer in the same category/level can only exist once.
-// This also makes the seed script safe to run more than once.
 questionSchema.index({ categoryKey: 1, points: 1, q: 1, a: 1 }, { unique: true });
 
 export default mongoose.model("Question", questionSchema);

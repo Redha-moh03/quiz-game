@@ -4,7 +4,7 @@ A team quiz game in Arabic, built with React, Express and MongoDB. One app serve
 
 ## Requirements
 
-- Node.js 18.11 or newer
+- Node.js 20.19 or newer
 - MongoDB (local, or a MongoDB Atlas cluster)
 
 ## Setup
@@ -136,4 +136,4 @@ cd server
 npm run backup       # server/backups/backup-<date>.json
 ```
 
-The backup contains categories, groups, questions and flags. It does **not** include uploaded pictures or audio, so back up the database itself to keep those.
+The backup contains everything, including pictures, audio and reports. Restore it with `npm run restore -- backups/<file>.json`.

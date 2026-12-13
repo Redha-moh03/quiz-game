@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { api } from "../api.js";
+import { api, flagUrl } from "../api.js";
 import MediaView from "../components/MediaView.jsx";
 import { pickQuestion } from "../game/picks.js";
 
@@ -65,6 +65,7 @@ export default function FinalRound({ game, dispatch, used }) {
           <>
             <h2>{r.q.q}</h2>
             {r.q.media && <MediaView id={r.q.media} className="qimg" />}
+            {r.q.img && <img className="flag" src={flagUrl(r.q.img)} alt="" />}
             {r.step === "question" ? (
               <button className="btn" onClick={() => setR({ ...r, step: "answer" })}>أظهر الإجابة</button>
             ) : (

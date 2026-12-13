@@ -1,7 +1,6 @@
 import { LEVELS } from "./levels.js";
-import { normText } from "./text.js";
+import { normText, FLAG_CODE_RX } from "./text.js";
 
-const FLAG = /^[a-z0-9_-]{1,20}$/i;
 const str = (v) => (typeof v === "string" ? v.trim() : typeof v === "number" ? String(v) : "");
 
 // validates one raw row -> { item, error }
@@ -13,7 +12,7 @@ export function normalizeItem(raw) {
   else if (!item.q || !item.a) error = "السؤال والإجابة مطلوبان";
   else if (item.q.length > 600) error = "السؤال طويل (الحد 600)";
   else if (item.a.length > 300) error = "الإجابة طويلة (الحد 300)";
-  else if (item.img && !FLAG.test(item.img)) error = "رمز العلم غير صالح";
+  else if (item.img && !FLAG_CODE_RX.test(item.img)) error = "رمز العلم غير صالح";
   return { item, error };
 }
 
@@ -31,7 +30,7 @@ export function planImport(rawItems, { lookup, existing = [], createMissing = fa
     if (!key && !createMissing) return void plan.invalid.push({ row, error: `الفئة «${item.category}» غير موجودة` });
     const ref = normText(item.category);
     if (!key && !plan.missing.has(ref)) plan.missing.set(ref, item.category);
-    const dupKey = `${key ?? "new:" + ref}|${normText(item.q)}`;
+    const dupKey = `${key ?? "new:" + ref}|${normText(item.q)}|${item.img.toLowerCase()}`;
     if (seen.has(dupKey)) return void plan.duplicates.push({ row, q: item.q });
     seen.add(dupKey);
     plan.add.push({ row, categoryKey: key, categoryRef: ref, points: item.points, q: item.q, a: item.a, img: item.img });

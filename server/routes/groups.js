@@ -4,9 +4,9 @@ import Group from "../models/Group.js";
 import Category from "../models/Category.js";
 import { requireAdmin } from "../middleware/admin.js";
 
+import { clean, iconOk } from "../lib/util.js";
+
 const router = Router();
-const clean = (v) => (typeof v === "string" ? v.trim() : "");
-const iconOk = (icon) => [...new Intl.Segmenter().segment(icon)].length <= 4;
 const shape = (g) => ({ id: g.key, name: g.name, icon: g.icon });
 
 // GET /api/groups -> [{ id, name, icon }]

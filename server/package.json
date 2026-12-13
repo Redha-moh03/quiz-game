@@ -8,15 +8,16 @@
     "dev": "node --watch index.js",
     "start": "node index.js",
     "test": "node --test",
-    "backup": "node scripts/backup.js"
+    "backup": "node scripts/backup.js",
+    "restore": "node scripts/restore.js"
   },
   "dependencies": {
     "cors": "^2.8.5",
     "dotenv": "^16.4.5",
     "express": "^4.19.2",
-    "mongoose": "^8.5.0"
+    "mongoose": "^9.13.4"
   },
   "engines": {
-    "node": ">=18.11"
+    "node": ">=20.19"
   }
 }

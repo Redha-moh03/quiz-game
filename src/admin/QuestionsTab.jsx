@@ -225,7 +225,7 @@ const fields = (r) => ({ q: r.q, a: r.a, points: r.points, categoryKey: r.catego
 function QuestionRow({ r, cats, say, refresh, checked, onCheck }) {
   const init = fields(r);
   const [d, setD] = useState(init);
-  useEffect(() => setD(fields(r)), [r]);
+  useEffect(() => setD(fields(r)), [JSON.stringify(fields(r))]);
 
   const dirty = Object.keys(init).some((k) => d[k] !== init[k]);
   const set = (k) => (e) => setD({ ...d, [k]: k === "points" ? Number(e.target.value) : e.target.value });

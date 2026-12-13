@@ -9,12 +9,19 @@ export default function End({ game, dispatch, used, catMap, busy, onNew, onRemat
   // the category where a team earned the most points
   const best = (team) => {
     const sum = {};
-    for (const e of log) if (e.deltas[team] > 0) sum[e.cat] = (sum[e.cat] || 0) + e.deltas[team];
+    for (const e of log) if (e.cat && e.deltas[team] > 0) sum[e.cat] = (sum[e.cat] || 0) + e.deltas[team];
     const top = Object.keys(sum).sort((a, b) => sum[b] - sum[a])[0];
     return top ? catMap.get(top)?.name : null;
   };
   return (
     <div className="wrap center">
+      <div className="confetti" aria-hidden>
+        {Array.from({ length: 24 }, (_, i) => (
+          <i key={i} style={{ left: `${(i * 41) % 100}%`, animationDelay: `${(i % 8) * 0.25}s` }}>
+            🎉
+          </i>
+        ))}
+      </div>
       <h1>🏆 {title}</h1>
       {ranking.map((r, i) => (
         <p key={i} className="big">
@@ -32,7 +39,7 @@ export default function End({ game, dispatch, used, catMap, busy, onNew, onRemat
         </button>
         {log.length > 0 && (
           <button className="btn alt" onClick={onUndo}>
-            ↩ تراجع عن آخر سؤال
+            ↩ تراجع عن آخر خطوة
           </button>
         )}
       </div>

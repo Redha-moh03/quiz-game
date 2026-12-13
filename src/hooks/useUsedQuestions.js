@@ -10,10 +10,14 @@ export function useUsedQuestions() {
   if (!ref.current) {
     const used = new Set(store.get(USED_KEY, []));
     const seen = new Set();
+    const held = new Map(); // tile -> question shown there, so going back is not a free swap
     const save = () => store.set(USED_KEY, [...used].slice(-5000));
     ref.current = {
       exclude: () => new Set([...used, ...seen]),
       peek: (id) => seen.add(id),
+      held: (tile) => held.get(tile),
+      hold: (tile, id) => held.set(tile, id),
+      release: (tile) => held.delete(tile),
       commit(id) {
         used.add(id);
         seen.delete(id);
@@ -23,10 +27,11 @@ export function useUsedQuestions() {
         ids.forEach((id) => (used.delete(id), seen.delete(id)));
         save();
       },
-      clearSeen: () => seen.clear(),
+      clearSeen: () => (seen.clear(), held.clear()),
       reset() {
         used.clear();
         seen.clear();
+        held.clear();
         store.del(USED_KEY);
       },
     };

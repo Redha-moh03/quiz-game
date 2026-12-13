@@ -32,7 +32,7 @@ export default function GroupsTab({ cats, groups, say, reload }) {
 
 function GroupRow({ g, n, say, reload }) {
   const [d, setD] = useState({ name: g.name, icon: g.icon });
-  useEffect(() => setD({ name: g.name, icon: g.icon }), [g]);
+  useEffect(() => setD({ name: g.name, icon: g.icon }), [g.name, g.icon]);
   const dirty = d.name !== g.name || d.icon !== g.icon;
 
   const save = async () => {

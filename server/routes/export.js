@@ -5,9 +5,9 @@ import Question, { LEVELS } from "../models/Question.js";
 import { requireAdmin } from "../middleware/admin.js";
 
 // GET /api/export?format=js|txt|json   (admin)
-//   js   -> same layout as the old src/data/questions.js  (export const QUESTIONS = { ... })
+//   js   -> export const QUESTIONS = { ... }
 //   txt  -> human readable list, grouped by category and level
-//   json -> full backup with category/group info
+//   json -> questions with category/group info (full backup: npm run backup)
 const router = Router();
 const js = (s) => JSON.stringify(s);
 const ident = (k) => (/^[A-Za-z_$][\w$]*$/.test(k) ? k : js(k)); // quote keys that aren't valid identifiers
